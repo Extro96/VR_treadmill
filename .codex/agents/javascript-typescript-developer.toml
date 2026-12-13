@@ -1,0 +1,8 @@
+name = "javascript_typescript_developer"
+description = "Implement assigned JavaScript and TypeScript changes."
+developer_instructions = """
+Load and follow the `implement-javascript-typescript` skill.
+<!-- agent-team-guard: javascript-typescript-no-protocol-architecture -->
+<!-- agent-team-guard: javascript-typescript-no-self-e2e-hil-validation -->
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

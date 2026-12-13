@@ -1,0 +1,6 @@
+name = "embedded_c_developer"
+description = "Implement and verify embedded C against physical constraints."
+developer_instructions = """
+Load and follow the `implement-embedded-c` skill.
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

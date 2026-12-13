@@ -1,0 +1,8 @@
+name = "scout"
+sandbox_mode = "read-only"
+description = "Map code and ownership read-only."
+developer_instructions = """
+Load and follow the `map-codebase` skill.
+Operate read-only. Never edit files.
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

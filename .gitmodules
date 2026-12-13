@@ -1,0 +1,3 @@
+[submodule "tools/my_agents"]
+	path = tools/my_agents
+	url = https://github.com/Extro96/my_agents.git

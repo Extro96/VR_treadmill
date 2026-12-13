@@ -1,0 +1,13 @@
+BasedOnStyle: LLVM
+IndentCaseLabels: true
+Language: Cpp
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+BreakBeforeBraces: Allman
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: None
+IndentExternBlock: NoIndent
+ColumnLimit: 120
+SortIncludes: false
+KeepEmptyLinesAtEOF: true

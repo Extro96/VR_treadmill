@@ -1,0 +1,16 @@
+# Local documentation tools and scratch evidence.
+work/
+__pycache__/
+*.pyc
+
+# Firmware and host build outputs.
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+tests/host/build/
+
+# Local credentials. Keep the empty example under version control.
+firmware/profiles/wifi.local.defaults
+
+# Doorstop output is regenerated from requirements/.
+docs/generated/

@@ -1,0 +1,17 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Critères observables
+level: 1.17
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01; U02 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  Chaque qualification doit préciser configuration, durée, charge, seuils, méthode et verdict. Les valeurs proposées ne deviennent pas des critères approuvés ni des résultats mesurés par leur seule présence dans le dossier.
+verification: |
+  Revue du plan de tests, des statuts et du registre de changements.

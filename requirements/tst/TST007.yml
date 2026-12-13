@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Vecteurs binaires et entrées invalides
+level: 1.6
+links:
+- SWR009: 50UgV6H9AN_AAlWNV9nonysELIPkZgiLxTl6TQMJsDc=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Tester vecteurs connus 64/48 octets, big-endian, signes et valeurs limites. Rejeter tailles courtes/longues, version/type/réserves/bits inconnus, angle hors domaine et timestamps incohérents sans rafraîchir le watchdog.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

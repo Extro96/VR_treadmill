@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Hôte borné
+level: 1.12
+links:
+- REQ011: P8xqV1HA8pMdGTEspDkudzmJ0598j-H0MACkGQlYV0I=
+- REQ014: yaYUk9LF0L0lpRzEEwLAsbjgPcv6BdcYLm6eeNruXbc=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §6 Récepteur
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le récepteur doit borner le nombre de paquets traités par cycle, les commandes en attente et les journaux. Le watchdog doit être traité avant chaque nouveau lot ; saturation et anciens paquets ne doivent pas maintenir le mouvement.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

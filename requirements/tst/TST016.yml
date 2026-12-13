@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Diagnostic et endurance
+level: 1.15
+links:
+- SWR013: Jh8BMCeSjlK3jGgqplCs6AioANhCOA-O_FoQ5WgpiHs=
+- SWR020: 0Q2P7hr5lFBPVHDdFo009j8ZRAR1yBziAWyPXFWAlKI=
+normative: true
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+   ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: specifie_non_execute
+text: |
+  Injecter erreurs capteur, dépassements, rejets et saturation de compteurs ; vérifier diagnostics. Exécuter endurance 2 h proposée avec ressources configurées et budget qualifié, sans blocage ; suivre total libre, minimum, plus grand bloc et allocations persistantes après cycles stabilisés pour fuite/fragmentation. Une stabilité du total libre ne suffit pas ; instrumentation/trace ne doivent pas bloquer acquisition ou neutre. Les allocations SDK autorisées ne sont pas des échecs par principe.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

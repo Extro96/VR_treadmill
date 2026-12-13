@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Session et ordre
+level: 1.9
+links:
+- REQ006: iYB5GOZZ8Si8OIWR7237n3dSg4JyzH0VIOfkKVXbpvs=
+- REQ007: L1Lldo6hYGVv8HOFF6cPs95-yG2jsrPWM4q08YtT7Rk=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §4.4 Admission
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Chaque démarrage doit changer de session. Le récepteur doit n’admettre que la session établie et une séquence nouvelle dans le demi-espace modulo 2^32, avec horodatage source progressant ; redémarrage et reprise doivent revenir au neutre.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

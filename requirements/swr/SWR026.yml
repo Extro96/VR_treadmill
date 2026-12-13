@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Paramètres et verdicts
+level: 1.25
+links:
+- REQ018: EBBM2_Txb-Rh8XFHrF5VQhWktIrklL94Vyl9d7-PbCY=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; CDC§6 ; §8
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le plan doit distinguer contraintes imposées et seuils proposés : 1 kHz/250 Hz,100 ms/110 ms,arrêt 50 ms,RTT p95 ≤ 20 ms,jitter p95 ≤ 8 ms,pertes ≤ 0,1% sur 10 min et endurance 2 h, marge interne 20%. Fixer les critères avant essais et conserver pass/fail/blocked sans inventer de mesure.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

@@ -1,0 +1,17 @@
+active: true
+authority: architecte_proposition
+derived: false
+header: |
+  Délais d’acquisition maîtrisés
+level: 1.11
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  H02; H03; dérivation architecte ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: derive_propose
+text: |
+  L’acquisition doit être indépendante des attentes réseau et détecter les échéances manquées ; les fréquences de travail sont à qualifier sur la cible.
+verification: |
+  Traces temporelles, blocages réseau injectés et comptage des dépassements.

@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Inventaire et budgets par région
+level: 1.5
+links:
+- REQ004: l8sfyMpQLIA7-M6RiGHflnE86mDrM697auMP5rly1Dg=
+normative: true
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/specifications-logicielles.md ; §3 Mémoire ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Chaque build doit figer composants SDK, version/commit, configuration, ressources et profil matériel, et produire inventaire objet/région/taille/alignement/propriété, carte de liens et bornes de piles propres. Les catégories statiques, piles et réserve de tas SDK sont disjointes ; aucun double comptage des TCB/piles déjà en BSS/data ou alloués dans le tas. Réserver le pic SDK qualifié avec marge et besoins de blocs contigus par capacité interne/DMA/externe ; ne pas additionner des capacités recouvrant une même région. Tailles ou budget inconnus = qualification mémoire non acquise.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

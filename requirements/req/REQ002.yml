@@ -1,0 +1,17 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Mesure signée
+level: 1.1
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01; U02; U04 ; docs/sources/instructions-complementaires.md ; D-07 dans docs/decisions.md
+status: impose
+text: |
+  Le système doit acquérir l’angle 12 bits de l’AS5600 par I²C et produire vitesse signée, sens et validité sur la cible ESP32 confirmée. La cible ESP32-S3 envisagée sous U01 est rouverte par U04 (seule information disponible : Esp32 Wroom-32) ; aucun remplacement de carte n’est implicitement décidé.
+verification: |
+  Comparer références de rotation, passages de tour, repos et défauts.

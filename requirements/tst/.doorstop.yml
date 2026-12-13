@@ -1,0 +1,14 @@
+settings:
+  digits: 3
+  itemformat: yaml
+  parent: SWR
+  prefix: TST
+  sep: ''
+attributes:
+  defaults:
+    doc:
+      name: treadmill-vr-tst
+      title: Vérifications prévues
+      ref: TST - méthodes spécifiées, non exécutées
+      by: Projet Treadmill VR
+      copyright: Titularité et licence de publication à confirmer

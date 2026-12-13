@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Qualification des allocations autorisées
+level: 1.24
+links:
+- REQ003: xMEcKH2oAmO1UzDIRdCF9jLGHNsirCyFVxh_TmMv11I=
+- REQ018: EBBM2_Txb-Rh8XFHrF5VQhWktIrklL94Vyl9d7-PbCY=
+normative: true
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/specifications-logicielles.md ; §3.4 Preuves ; D-01 ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Avant firmware déclaré conforme, auditer démarrage/connexion/RX/client lent/erreur/reconnexion et l’origine des allocations. Notre code doit rester sans allocateur ; les allocations internes SDK inventoriées sont autorisées au boot et runtime, sous budget par configuration. Tracer dès le premier point instrumentable et documenter toute lacune du boot. Mesurer libre courant/minimum, plus grand bloc, pics, persistants et fragmentation après cycles stabilisés, avec traces statiques non tronquées. Tester refus et créations partielles : SDK nettoyé via API, service refusé/dégradé sans blocage de l’acquisition déjà active ; identifier chemins fatals. Allocation non autorisée, dépassement de budget ou fuite sont des échecs ; configuration seule et stabilité du total libre ne suffisent pas.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

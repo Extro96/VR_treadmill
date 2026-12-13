@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Traçabilité et changements
+level: 1.22
+links:
+- REQ016: FdTCymVRXMEvg-rGOIL9BKcx4MoVkN5savvrCRBpjX4=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/specifications-logicielles.md ; §8 Traçabilité ; décisions registre
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Chaque SWR doit lier ses REQ et chaque TST ses SWR. Modifier un critère doit préserver ancienne/nouvelle formulation, raison, preuve, autorité, date et validation affectée ; une modification ne doit pas effacer un échec antérieur.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

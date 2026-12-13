@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Adaptateur OpenVR contrôlé
+level: 1.16
+links:
+- REQ008: Hs1z_OKNOUF-4zLsGgouMIu-9njDsfLV-_F93QTFTFY=
+- REQ010: MGHd5VNJnow-tPnfR3-haPzV_hpRAvJmTNIGjjYFuVU=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §7 SteamVR ; D-04
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  La première intégration doit publier un périphérique virtuel explicite et observer son axe dans une application de test avec binding connu ; ne pas présumer fusion des contrôleurs ni locomotion universelle. Paramètre full_scale_mm_s strictement positif avant division. Commit SDK, rôles et chemins figés au POC.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

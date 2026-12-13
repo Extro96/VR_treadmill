@@ -1,0 +1,25 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  HTTP et contrat JSON
+level: 1.26
+links:
+- SWR033: 5Wy9cpr0vdx3r6Vz-UAHDE1HF1yOxu5J9tb3CJTcITk=
+- SWR034: 2Zk5cnOibB1j8v_ytl3_gs44NCAhL03UvgOoJdjLG4g=
+normative: true
+phase: banc_capteur
+ref: ''
+reviewed: null
+source: docs/conception-detaillee/ ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Vérifier routes exactes, méthodes/tailles/requêtes invalides, client lent et timeout proposé. Construire le JSON maximal pour tous domaines, prouver taille≤2048 sans troncature, tester buffer trop court, null/zero, entiers signés, dates 64 bits jusqu’à UINT64_MAX, types/versions/chaînes invalides. Rejeter toute réponse trop longue avant parsing non borné.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

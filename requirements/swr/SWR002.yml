@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Acquisition bornée
+level: 1.1
+links:
+- REQ002: Sr9_U00kzR6O9ccNsCgY4lG0FNib3uff7Irxrt_H75E=
+- REQ012: -l90rubv5mJk-FvB8Iyi3gcEKUgi6UKfiM1CwSMKLfY=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §2 Acquisition
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le firmware doit lire l’angle brut et le diagnostic dans des transactions I²C bornées, horodater la fin d’acquisition et invalider erreur ou dépassement. Cibles proposées : 1 000 Hz, I²C 400 kHz, intervalle valide maximal 2 ms, à confirmer avec domaine mécanique et fiche capteur.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

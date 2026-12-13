@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Axe SteamVR contrôlé
+level: 1.12
+links:
+- SWR017: Kh2hALvI074HBBLaZBPOhnsG04tFy1SG8bACG8xO1JI=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Compiler/charger pilote pour cible précise, déclarer composant et binding, lire axe dans application OpenVR de test. Vérifier signe, saturation, repos, coexistence contrôleurs et neutre. Le succès ne constitue pas compatibilité d’un jeu commercial.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Diagnostics fixes
+level: 1.19
+links:
+- REQ013: hNkEw44x7hlhg0RY0bX_Ft4L3R-bpnTllXNcd6z0I3Q=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §3 Inventaire ; §6 Diagnostic
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le firmware et le récepteur doivent compter les erreurs capteur, échéances manquées, écrasements, rejets, pertes estimées et défauts dans un stockage borné ; la saturation de compteur doit être signalée. Les journaux ne doivent pas bloquer le neutre.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

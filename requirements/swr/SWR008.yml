@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Ordonnancement et concurrence
+level: 1.7
+links:
+- REQ011: P8xqV1HA8pMdGTEspDkudzmJ0598j-H0MACkGQlYV0I=
+- REQ012: -l90rubv5mJk-FvB8Iyi3gcEKUgi6UKfiM1CwSMKLfY=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §1 Architecture
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  L’acquisition doit transférer une dernière mesure par stockage statique synchronisé et borné, sans attente réseau ni lecture 64 bits concurrente non protégée. Les tâches ne doivent pas rattraper les émissions en rafale ; les dépassements doivent être comptés.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

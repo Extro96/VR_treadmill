@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Sessions, séquences et paquets anciens
+level: 1.7
+links:
+- SWR010: HydsHXOOS8afdxA4IVsiVsv-hoZ4OpIwHOHuuIzVFqU=
+- SWR011: e8cHwUF3fgAo6zjn0i7o3J-GWQIeKDF2lvFcuC_wFVY=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Tester wrap de séquence, doublons, désordre, demi-espace ambigu, reboot/session nouvelle, pause et rejeu de file ancienne. Seules données récentes de session établie progressent ; reprise exige acquittement et armement local. Tester âge estimé 850 µs incertitude ± 1000 µs admissible après correction D-06, futur démontré rejeté, bit de continuité sticky jusqu’à nouvelle session.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

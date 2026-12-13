@@ -1,0 +1,17 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Reproductibilité et open source
+level: 1.14
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  Les futurs livrables doivent inclure versions, sources, configuration, instructions build/test et notices de licences adaptées à la publication open source, sans réattribuer les droits des dépendances.
+verification: |
+  Reconstruction documentée et revue des licences avant distribution.

@@ -1,0 +1,28 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Port capteur du banc
+level: 1.27
+links:
+- REQ002: Sr9_U00kzR6O9ccNsCgY4lG0FNib3uff7Irxrt_H75E=
+- REQ017: HtyeCZ0YG_RNVfc9P8l2Ab_FydgWUtkILROg_QrvBD0=
+- REQ019: WkrcOsWLECC5TiG_jrrilcJ1JlMvFzCUYSyTSEyV_lY=
+normative: true
+phase: banc_capteur
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/firmware-capteur.md ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le port doit lire RAW_ANGLE et les diagnostics AS5600 via transactions I²C bornées, sur la carte réellement identifiée (marquage connu seulement WROOM-32). L’acquisition seule possède le bus ; HTTP ne lit jamais directement le capteur. Contextes et octets applicatifs sont statiques ; le handle peut désigner un contexte interne pilote alloué par SDK selon D-09. Échec de création : état non initialisé, nettoyage partiel, aucune lecture ni validité fabriquée.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

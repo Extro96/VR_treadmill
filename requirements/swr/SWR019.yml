@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Matrice plateformes
+level: 1.18
+links:
+- REQ010: MGHd5VNJnow-tPnfR3-haPzV_hpRAvJmTNIGjjYFuVU=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §7 Plateformes
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Les rapports doivent traiter séparément Windows x86-64 hôte, Linux x86-64 hôte et streaming Steam Frame ; autonome ARM64 est hors promesse V1. Nommer architectures CPU, versions runtime/jeu, bindings et essais ; non testé doit rester non testé.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

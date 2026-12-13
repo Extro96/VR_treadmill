@@ -1,0 +1,24 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Montage et lecture physique
+level: 1.21
+links:
+- SWR028: SHTZHQbywXFCBdpOMO8PhhSAr9im062PMjvQtEoSB9E=
+normative: true
+phase: banc_capteur
+ref: ''
+reviewed: null
+source: docs/conception-detaillee/ ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Sur carte et câblage identifiés, vérifier adresse 0x36, lecture RAW_ANGLE 0x0C/0x0D et diagnostics, angle monotone dans les deux sens et passage 4095/0. Comparer lecture high/low en rotation près des changements de poids fort, sans supposer latch atomique. Aucun test matériel n’est déclaré exécuté dans ce dossier.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  États et neutre réseau
+level: 1.8
+links:
+- SWR012: 89loUQ6EzCnvCFwj0f4-PXZegclE-1sb2aCjMm7YXm8=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Évaluer chaque transition DISARMED/SYNCING/READY/ARMED/FAULT ; couper données valides 500 ms et injecter vieux/invalides sans silence réseau. Vérifier neutre ≤ 110 ms pour watchdog 100 ms, aucune reprise automatique, préparation avec 3 données fraîches et confirmation locale.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

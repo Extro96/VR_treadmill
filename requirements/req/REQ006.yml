@@ -1,0 +1,16 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Contrat réseau ouvert
+level: 1.5
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  La source embarquée et le simulateur doivent émettre un même contrat UDP versionné, documenté et borné, exploitable par un récepteur PC indépendant.
+verification: Vecteurs d’encodage et interopérabilité simulateur/récepteur.

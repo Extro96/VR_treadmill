@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Détection d’arrêt
+level: 1.3
+links:
+- REQ007: L1Lldo6hYGVv8HOFF6cPs95-yG2jsrPWM4q08YtT7Rk=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §2 Acquisition
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le filtre doit utiliser une fenêtre statique et un seuil de repos justifié par mesure ; il ne doit jamais maintenir la validité après défaut. La cible proposée est une sortie nulle en moins de 50 ms après arrêt de référence.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

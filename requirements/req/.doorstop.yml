@@ -1,0 +1,13 @@
+settings:
+  digits: 3
+  itemformat: yaml
+  prefix: REQ
+  sep: ''
+attributes:
+  defaults:
+    doc:
+      name: treadmill-vr-req
+      title: Cahier des charges
+      ref: REQ - base de revue du 22 novembre 2026
+      by: Projet Treadmill VR
+      copyright: Titularité et licence de publication à confirmer

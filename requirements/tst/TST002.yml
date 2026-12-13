@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Angle, alias et reprise
+level: 1.1
+links:
+- SWR002: mqmeFif89T0Pa_3mSRHkm1Mgyi4o-ewg3A-UOpMh5_E=
+- SWR003: Q4-HfZpUoAXsIixxWL85U9I2Vho9-GJWgFhVq_RqqzE=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Sur données de référence, tester 4095→0 et 0→4095, demi-tour ambigu, intervalle nul/trop long, défaut capteur et reprise ; vérifier delta/signe, rebasage et absence de vitesse inventée. Vérifier rotation_max*dt_max<demi-tour, circonférence/dt/fenêtre positifs, signe ± 1, produits et cumul int64 aux bornes avec défaut avant overflow.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

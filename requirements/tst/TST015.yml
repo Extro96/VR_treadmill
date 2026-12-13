@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Matrice de compatibilité
+level: 1.14
+links:
+- SWR019: t5q7EZXrXiER05g4zZhmuSptX7lgvxhYJcfX-8_bHLo=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Établir verdict par OS/CPU/runtime/casque/jeu/bindings et version ; Windows et Linux x86-64 séparés, streaming Frame séparé, autonome ARM64 non promis. Une case sans essai est non testé, jamais compatible par déduction.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Audit mémoire et refus d’allocation
+level: 1.3
+links:
+- SWR005: SXZKmtRa2uxYDU3cKmpiD7e6YPztVDvL17PeEaIgndM=
+- SWR025: ihvWgM6w74GgreInAOyki3JxIeoLrnvUEq1rRZ6-FkU=
+normative: true
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+   ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: specifie_non_execute
+text: |
+  Auditer notre code : aucun allocateur direct ni stockage propre dynamique. Inventorier composants SDK autorisés et tracer boot puis RX/clients lents/reconnexions/erreurs, depuis le premier point instrumentable avec lacunes documentées. Mesurer par région/capacité libre courant/minimum, plus grand bloc, pics et persistants après cycles stabilisés. Injecter refus sur créations et chemins accessibles : nettoyage SDK, état explicite et acquisition active préservée pendant saturation HTTP. Toute allocation non autorisée, fuite ou budget dépassé est fail ; allocation interne SDK permise ne vaut pas fail ; preuve insuffisante est blocked. Identifier chemins abort/reset et ne pas garantir une récupération non démontrée.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

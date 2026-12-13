@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Builds et licences
+level: 1.21
+links:
+- REQ015: EvtEp3o4vOoXE30kHAiLXlNRjXfQ0mxMcN8v3iQ_nNI=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §8 Builds ; D-05
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le futur POC doit figer versions/configurations/dépendances, fournir procédures build/test et notices séparées ; MIT/code et CC BY4.0/docs sont seulement des recommandations à confirmer avec titulaires et licences tierces.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

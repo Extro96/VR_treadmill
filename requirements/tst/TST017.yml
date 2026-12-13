@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Source étrangère et armement
+level: 1.16
+links:
+- SWR021: 5Kcwvwlfl6PErM3Wn5p-0NofIgmZbCY188NnyB_DLk8=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Envoyer données/sondes depuis IP/port non configurés, mauvaise session et nonce non attendu ; vérifier rejet sans rafraîchissement. Confirmer limite 2 sondes/s et impossibilité d’armement distant. Mentionner limite LAN privé non authentifié.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

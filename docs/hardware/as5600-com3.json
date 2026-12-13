@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "revision": "as5600-com3-v2",
+  "board": {
+    "id": "treadmill-as5600-com3",
+    "revision": "esp32-d0wd-v3-r3.1",
+    "source": "docs/suivi-poc/identification-com3.md"
+  },
+  "platform": {
+    "id": "esp-idf",
+    "target": "esp32",
+    "toolchain": "ESP-IDF v6.1.1 at 051e4c4eb20346e043cdd47bc388fde75ff8af63; tools/build/esp-idf-6.1.1.psd1"
+  },
+  "limits": {
+    "flash_bytes": {
+      "unit": "bytes",
+      "op": "<=",
+      "value": 1048576,
+      "source": "docs/onboard-recovery.md",
+      "scenario": "as5600_onboard build",
+      "scope": "factory application partition",
+      "evidence_kind": "build"
+    },
+    "static_ram_bytes": {
+      "unit": "bytes",
+      "op": "<=",
+      "value": 20480,
+      "source": "testbench/as5600_onboard/main/onboard_sdk.c (SDK_APP_LIMIT)",
+      "scenario": "as5600_onboard build",
+      "scope": "application-owned writable static storage",
+      "evidence_kind": "build"
+    },
+    "network_static_ram_bytes": {
+      "unit": "bytes",
+      "op": "<=",
+      "value": 4096,
+      "source": "docs/onboard-wifi.md",
+      "scenario": "as5600_onboard build",
+      "scope": "application-owned network writable static storage",
+      "evidence_kind": "build"
+    },
+    "peak_ram_bytes": {
+      "unit": "bytes",
+      "op": "<=",
+      "value": null,
+      "source": null,
+      "scenario": null,
+      "scope": null,
+      "evidence_kind": "bench"
+    },
+    "cpu_load_percent": {
+      "unit": "%",
+      "op": "<=",
+      "value": null,
+      "source": null,
+      "scenario": null,
+      "scope": null,
+      "evidence_kind": "bench"
+    },
+    "minimum_stack_free_bytes": {
+      "unit": "bytes",
+      "op": ">=",
+      "value": null,
+      "source": null,
+      "scenario": null,
+      "scope": null,
+      "evidence_kind": "bench"
+    },
+    "worst_latency_us": {
+      "unit": "us",
+      "op": "<=",
+      "value": 2000,
+      "source": "testbench/as5600_onboard/main/onboard.h (ONBOARD_READ_US)",
+      "scenario": "nominal 100 Hz acquisition with Wi-Fi and dashboard active",
+      "scope": "wall time of successful I2C transaction considered admissible",
+      "evidence_kind": "bench"
+    },
+    "http_close_latency_us": {
+      "unit": "us",
+      "op": "<=",
+      "value": 250000,
+      "source": "docs/onboard-wifi.md",
+      "scenario": "nominal and slow or idle HTTP clients",
+      "scope": "server admission to successful native close return",
+      "evidence_kind": "bench"
+    },
+    "jitter_us": {
+      "unit": "us",
+      "op": "<=",
+      "value": null,
+      "source": null,
+      "scenario": null,
+      "scope": null,
+      "evidence_kind": "bench"
+    },
+    "minimum_supply_mv": {
+      "unit": "mV",
+      "op": ">=",
+      "value": null,
+      "source": null,
+      "scenario": null,
+      "scope": null,
+      "evidence_kind": "bench"
+    },
+    "maximum_supply_mv": {
+      "unit": "mV",
+      "op": "<=",
+      "value": null,
+      "source": null,
+      "scenario": null,
+      "scope": null,
+      "evidence_kind": "bench"
+    },
+    "peak_current_ma": {
+      "unit": "mA",
+      "op": "<=",
+      "value": null,
+      "source": null,
+      "scenario": null,
+      "scope": null,
+      "evidence_kind": "bench"
+    }
+  },
+  "peripherals": [
+    {
+      "id": "as5600",
+      "interface": "I2C0, 100 kHz",
+      "pins": "SDA GPIO21, SCL GPIO22, DIR to GND, common ground",
+      "constraints": "Seven-bit address 0x36; STATUS and RAW ANGLE read together; 3.3 V pull-up domain; verify actual breakout and wiring",
+      "source": "docs/suivi-poc/etape-04-materiel.md; testbench/as5600_onboard/main/onboard_sdk.c"
+    },
+    {
+      "id": "service-uart",
+      "interface": "UART0, 115200 baud, 8N1",
+      "pins": "COM3 on this host; board connector pinout unverified",
+      "constraints": "UART supplies bounded diagnostic snapshots and is the known ROM recovery path",
+      "source": "docs/onboard-recovery.md; testbench/as5600_onboard/README.md"
+    }
+  ],
+  "electrical": {
+    "source": "docs/suivi-poc/etape-04-materiel.md",
+    "safe_flash_state": "Stationary passive wheel/AS5600 bench, USB-powered ESP32 on COM3, no actuator connected; reset affects diagnostic acquisition only"
+  },
+  "flash": {
+    "table_offset": 32768,
+    "table_sha256": "b9118aa3840f7c042a4dea8dae339d07a6e69f3716102174cc87b18046276295",
+    "app_partition": "factory",
+    "security": "unencrypted-development",
+    "source": "docs/onboard-recovery.md; calibration build padded ESP-IDF partition table; COM3 ROM and eFuse observations on 2026-12-10"
+  },
+  "validation": {
+    "criteria": [
+      "I2C-READS",
+      "I2C-MAGNET-RECOVERY",
+      "I2C-WAVEFORM",
+      "HTTP-COMPLETE-RESPONSES",
+      "HTTP-RECONNECT",
+      "ACQUISITION-UNDER-HTTP-LOAD"
+    ]
+  }
+}

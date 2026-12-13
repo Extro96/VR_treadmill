@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Contrat snapshot versionné
+level: 1.33
+links:
+- REQ004: l8sfyMpQLIA7-M6RiGHflnE86mDrM697auMP5rly1Dg=
+- REQ021: aoKVcYYHw-WFKHgehfc9U5LeMbfeRUuQXPnbovLjMUk=
+- REQ023: kAF4bDlwHCMPTWQw8w4s9MA22UN2br9DjidS4vEzeb0=
+normative: true
+phase: banc_capteur
+ref: ''
+reviewed: null
+source: docs/conception-detaillee/reseau-visualisation.md
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le contrat JSON schema 1 doit correspondre exactement au tableau réseau : temps 64 bits décimaux sous forme de chaînes, snapshot cohérent, seq de publication, raw/validités, vitesse/accélération angulaires signées, phases/compteurs et état réseau non secret. Champs invalides=null et validité fausse ; zéro doit rester une mesure valide. Les limites de sérialisation doivent être démontrées pour le pire cas.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

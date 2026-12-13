@@ -1,0 +1,17 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Métrologie réseau
+level: 1.8
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  Les essais doivent rapporter latence/RTT, variation temporelle et pertes avec unités, méthodes, domaines d’horloge et limites de validité.
+verification: |
+  Essais reproductibles avec références d’émission et défauts connus.

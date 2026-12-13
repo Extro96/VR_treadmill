@@ -1,0 +1,2 @@
+# Documentation tooling only; no embedded runtime dependencies.
+doorstop==3.2

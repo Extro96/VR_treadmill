@@ -1,0 +1,16 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Validation séparée
+level: 1.7
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01; H05 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  La liaison réseau doit être qualifiée indépendamment de SteamVR ; une réussite réseau ne doit pas être déclarée réussite d’intégration à un jeu VR.
+verification: Rapports Q1 et Q2 distincts, puis preuve par jeu ciblé.

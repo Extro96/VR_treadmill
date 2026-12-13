@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Conformité C
+level: 1.23
+links:
+- REQ017: HtyeCZ0YG_RNVfc9P8l2Ab_FydgWUtkILROg_QrvBD0=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §8 Configuration ; U03
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le futur firmware doit respecter les instructions C11 utilisateur fournies dans le chat et les contraintes explicitées en U03 ; les constantes de configuration portent nom/unité/borne, les calculs sont entiers et le code C/documentation Doxygen sont anglais.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

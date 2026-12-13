@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Métriques définies
+level: 1.14
+links:
+- REQ009: TqvsiUTser3qXuqzakVhw7I3srXXaVW7dp_3TcfiI28=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §6 Métriques
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Les rapports doivent séparer RTT, variation absolue d’intervalle d’arrivée par rapport à la période, délai aller avec borne d’erreur éventuel et pertes finales rapprochées des émissions. Distinguer trous provisoires, désordre, doublons, erreurs source et pertes réseau.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

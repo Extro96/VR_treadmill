@@ -1,0 +1,29 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Contrats détaillés et mémoire
+level: 1.34
+links:
+- REQ003: xMEcKH2oAmO1UzDIRdCF9jLGHNsirCyFVxh_TmMv11I=
+- REQ004: l8sfyMpQLIA7-M6RiGHflnE86mDrM697auMP5rly1Dg=
+- REQ017: HtyeCZ0YG_RNVfc9P8l2Ab_FydgWUtkILROg_QrvBD0=
+- REQ022: L1H4iv2YXETn_rlj32blQiH1tmtR1Ytfyg-cQnEVXWo=
+normative: true
+phase: banc_capteur
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/firmware-capteur.md ; reseau-visualisation.md ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Chaque fonction du banc doit avoir propriétaire, entrée/sortie, signature envisagée, pré/postconditions, erreurs, effets d’état, contexte d’exécution, délai, stockage et synchronisation explicités. Nos contextes, données et tâches propres sont statiques ; les objets internes des composants ESP-IDF inventoriés peuvent être créés/détruits via SDK sous D-09. Chaque frontière doit préciser allocations internes, budget à qualifier et issue d’un refus, sans inventer quota dur ou récupération d’un chemin SDK fatal non démontré.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

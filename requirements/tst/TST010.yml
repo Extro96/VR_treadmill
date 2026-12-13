@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Saturation hôte
+level: 1.9
+links:
+- SWR013: Jh8BMCeSjlK3jGgqplCs6AioANhCOA-O_FoQ5WgpiHs=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Saturer socket et journal au-delà de leur budget, avec mélange de sources et de paquets anciens ; vérifier stockage borné, rejets comptés, exécution prioritaire du watchdog et absence de commande prolongée.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

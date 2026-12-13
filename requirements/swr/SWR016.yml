@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Campagnes réseau et VR séparées
+level: 1.15
+links:
+- REQ008: Hs1z_OKNOUF-4zLsGgouMIu-9njDsfLV-_F93QTFTFY=
+- REQ018: EBBM2_Txb-Rh8XFHrF5VQhWktIrklL94Vyl9d7-PbCY=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; CDC§5–6 ; §6–7
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le plan doit séparer Q1 réseau/simulation, Q2 axe SteamVR contrôlé, Q3 capteur/carte et Q4 jeu ciblé, avec seuils proposés, conditions et verdicts propres. Une réussite d’une étape ne doit pas valider les suivantes.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

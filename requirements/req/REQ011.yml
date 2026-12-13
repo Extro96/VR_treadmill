@@ -1,0 +1,17 @@
+active: true
+authority: architecte_proposition
+derived: false
+header: |
+  Ressources bornées sous charge
+level: '1.10'
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  Dérivation architecte de REQ003, REQ004 et REQ007 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: derive_propose
+text: |
+  Le système doit borner le stockage des mesures, commandes et journaux et préserver le traitement du neutre lorsque les entrées dépassent sa capacité.
+verification: |
+  Saturation et campagne de ressources, sans croissance ni retard non borné du chemin de neutre.

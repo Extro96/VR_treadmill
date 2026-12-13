@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Banc simulé
+level: 1.0
+links:
+- SWR001: PXbiNmmHEbo_bGzzE4q2-CtCG-emRf04Zj7QpJv1vOE=
+- SWR014: 1IEP5HoIyhN4SoZ9N1Mh0s8WTcDPTpf6B373cUlJpAA=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Exécuter un scénario vitesse positive, négative, rampe et arrêt sans carte ; observer le contrat reçu puis l’axe en application contrôlée lors d’une campagne Q2 séparée. Archiver scénario, graine, versions et verdicts distincts.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

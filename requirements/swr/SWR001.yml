@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Modules séparés
+level: 1.0
+links:
+- REQ001: M4naxtspFXZuih5cSDIRcWbbiePtuLnxdMbzq5Llw7M=
+- REQ005: L1soPpwyQS_AfInpisl3n75LsWj0GuAMtlKuaJhgLGQ=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §1 Architecture
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le logiciel doit séparer acquisition, estimation, supervision, transport, récepteur/simulateur hôte et adaptation SteamVR ; le cœur mesure ne doit dépendre ni des sockets ni d’OpenVR.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Mort du récepteur
+level: 1.13
+links:
+- SWR018: TfoCUNAqc5BVzRHycP3U5JCQfb7DLGEQrHSi3ILBTzk=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Pendant commande non nulle, terminer brutalement le récepteur et figer IPC ; adaptateur vivant doit publier zéro sous 110 ms proposés, sans réestampiller ancienne date. Vérifier trame 40 octets, rejets format/source, epoch nouvelle d’abord neutre puis désarmée avant armement, séquence répétée et date périmée/future. Après timeout IPC dans même epoch, une trame armée fraîche ne doit pas reprendre le mouvement ; exiger observation désarmée puis nouvel armement local. Suspension runtime reste séparée sans garantie temporelle sous suspension.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

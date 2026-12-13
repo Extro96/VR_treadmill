@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Statique applicatif et périmètre SDK
+level: 1.4
+links:
+- REQ003: xMEcKH2oAmO1UzDIRdCF9jLGHNsirCyFVxh_TmMv11I=
+normative: true
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/specifications-logicielles.md ; §3 Mémoire ; D-01 ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Les contextes, fenêtres, snapshots, buffers et tâches propres doivent utiliser des stockages fixes ; aucun malloc/calloc/realloc/free, allocateur heap_caps ou pool équivalent direct n’est autorisé dans notre code. alloca, VLA, récursion et profondeur d’appel non bornée restent interdits. U07 autorise les allocations internes des composants standard ESP-IDF nécessaires inventoriés (boot, RTOS/tâches système, pilotes I²C, services SDK requis, Wi-Fi/lwIP, HTTP), au boot et en fonctionnement, et leurs API de création/destruction. Aucune exception générale aux bibliothèques tierces ; les API de métriques en lecture seule sont permises.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

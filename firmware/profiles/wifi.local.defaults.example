@@ -1,0 +1,4 @@
+# Local Wi-Fi settings belong in wifi.local.defaults, which is ignored by Git.
+# This intentionally blank template must not contain an SSID or password.
+CONFIG_BENCH_WIFI_SSID=""
+CONFIG_BENCH_WIFI_PASSWORD=""

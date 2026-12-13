@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Qualité documentaire des critères
+level: '1.20'
+links:
+- SWR026: 2r7xfgTpseH8UYv_tclqs1wlZ5t_Asy-LtRxhdbrvUk=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Relire le dossier et ses items : contraintes U01/U02 imposées, décisions d’architecture ouvertes, cibles marquées proposées, aucun test matériel réussi inventé. Tout critère changé conserve historique et autorité ; défaut de preuve reste blocked.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

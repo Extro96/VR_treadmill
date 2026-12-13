@@ -1,0 +1,17 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Retour au neutre
+level: 1.6
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01; H01; U02 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  La commande de locomotion doit revenir au neutre après défaut capteur, perte de liaison, données périmées ou arrêt du récepteur ; une reprise réseau ne doit pas réarmer automatiquement un mouvement.
+verification: |
+  Injection des défauts, mesure des délais et vérification des états.

@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Périmètre réseau et armement
+level: '1.20'
+links:
+- REQ014: yaYUk9LF0L0lpRzEEwLAsbjgPcv6BdcYLm6eeNruXbc=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §4 Contrat ; §5 États
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Seuls adresse/port source et session attendus doivent être admis. Les sondes doivent correspondre à un nonce attendu et être limitées à2/s ; l’armement est local. Aucun nonce ni checksum ne doit être présenté comme authentification.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

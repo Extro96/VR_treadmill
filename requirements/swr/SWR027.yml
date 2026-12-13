@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Provenance de la discussion
+level: 1.26
+links:
+- REQ016: FdTCymVRXMEvg-rGOIL9BKcx4MoVkN5savvrCRBpjX4=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/specifications-logicielles.md ; docs/sources/historique.md ; instructions-complementaires.md
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le dossier doit archiver les cinq échanges accessibles et leur JSON, déclarer absence de curseur plus ancien et de preuve de complétude, séparer U01/U02 des réponses historiques et distinguer instructions utilisateur des propositions de l’assistant.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

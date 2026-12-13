@@ -1,0 +1,44 @@
+menu "Treadmill bench"
+
+    choice BENCH_APPLICATION
+        prompt "Bench application"
+        default BENCH_DEFAULT
+
+        config BENCH_DEFAULT
+            bool "Inert entry point"
+
+        config BENCH_SENSOR_DIAGNOSTIC
+            bool "AS5600 serial diagnostic"
+            depends on FREERTOS_HZ = 1000 && ESPTOOLPY_FLASHSIZE_4MB
+            depends on VFS_SUPPORT_IO && ESP_CONSOLE_UART_DEFAULT && ESP_CONSOLE_UART_BAUDRATE = 115200
+
+        config BENCH_REAL
+            bool "Acquisition with the real AS5600"
+            depends on !FREERTOS_UNICORE
+            depends on FREERTOS_HZ = 1000 && ESPTOOLPY_FLASHSIZE_4MB
+            depends on VFS_SUPPORT_IO && ESP_CONSOLE_UART_DEFAULT && ESP_CONSOLE_UART_BAUDRATE = 115200
+
+        config BENCH_SIMULATED
+            bool "Acquisition with a simulated AS5600"
+            depends on !FREERTOS_UNICORE
+            depends on FREERTOS_HZ = 1000 && ESPTOOLPY_FLASHSIZE_4MB
+            depends on VFS_SUPPORT_IO && ESP_CONSOLE_UART_DEFAULT && ESP_CONSOLE_UART_BAUDRATE = 115200
+
+    endchoice
+
+    config BENCH_NETWORK
+        bool "Bounded station and HTTP diagnostics"
+        depends on BENCH_REAL || BENCH_SIMULATED
+        default n
+
+    config BENCH_WIFI_SSID
+        string "Local station SSID"
+        depends on BENCH_NETWORK
+        default ""
+
+    config BENCH_WIFI_PASSWORD
+        string "Local station password"
+        depends on BENCH_NETWORK
+        default ""
+
+endmenu

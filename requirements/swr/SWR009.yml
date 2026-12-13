@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Encodage UDP fixe
+level: 1.8
+links:
+- REQ006: iYB5GOZZ8Si8OIWR7237n3dSg4JyzH0VIOfkKVXbpvs=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §4 Contrat UDP
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le transport doit respecter le contrat de travail §4 : donnée 64 octets et sonde/écho 48 octets, big-endian, encodage champ par champ, version/type/taille/réserves vérifiés. Les trames inconnues ou mal formées doivent être rejetées sans prolonger la commande.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

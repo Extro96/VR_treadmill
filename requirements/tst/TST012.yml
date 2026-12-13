@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Campagne nominale et défauts
+level: 1.11
+links:
+- SWR016: TqmUD8ykNLtfuvk4elrOLty2eNlJGFacQiM03hwy-VE=
+- SWR026: 2r7xfgTpseH8UYv_tclqs1wlZ5t_Asy-LtRxhdbrvUk=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Après acceptation des cibles, exécuter 10 min à 250 Hz avec PC Ethernet/ESP Wi-Fi 2,4 GHz et AP décrit : RTT p95 ≤ 20 ms, variation arrivée p95 ≤ 8 ms, pertes finales ≤ 0,1% proposés. Répéter défauts 1%/10%, coupure 500 ms, retard/doublons/désordre ; conserver résultats Q1 séparés de Q2/Q3/Q4.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

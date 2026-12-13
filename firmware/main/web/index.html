@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Banc capteur</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #10151c; color: #edf3f7; }
+    body { max-width: 980px; margin: 24px auto; padding: 0 16px; }
+    header, section { border: 1px solid #30404d; border-radius: 8px; padding: 14px; margin: 12px 0; }
+    h1, h2 { margin: 0 0 10px; } h1 { font-size: 1.5rem; } h2 { font-size: 1rem; }
+    .state { font-weight: 700; } .simulated { color: #ffcf6b; } .real { color: #83d6aa; }
+    .stale, .fault { color: #ff9b9b; } .ok { color: #8de5b0; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 18px; margin: 0; }
+    dt { color: #aab8c2; font-size: .82rem; } dd { margin: 0; font-variant-numeric: tabular-nums; }
+    canvas { width: 100%; height: 210px; background: #071018; border-radius: 4px; }
+    .notice { min-height: 1.3em; } code { color: #b9e0ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Banc capteur</h1>
+    <div id="connection" class="state">Connexion en cours…</div>
+    <div id="source" class="state">Source : inconnue</div>
+    <div id="notice" class="notice" aria-live="polite"></div>
+  </header>
+  <section>
+    <h2>Mesure</h2>
+    <dl>
+      <div><dt>Angle</dt><dd id="angle">—</dd></div>
+      <div><dt>Vitesse</dt><dd id="speed">—</dd></div>
+      <div><dt>Accélération</dt><dd id="acceleration">—</dd></div>
+      <div><dt>Phase</dt><dd id="phase">—</dd></div>
+      <div><dt>Sens</dt><dd id="direction">—</dd></div>
+      <div><dt>Âge majoré</dt><dd id="age">—</dd></div>
+      <div><dt>Wi-Fi</dt><dd id="wifi">—</dd></div>
+      <div><dt>Champ magnétique</dt><dd id="magnet">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h2>Historique vitesse</h2>
+    <canvas id="history" width="920" height="210" aria-label="Historique de vitesse"></canvas>
+    <p>Les lacunes représentent des valeurs invalides. Une accélération au même centre est maintenue, pas recalculée.</p>
+  </section>
+  <section>
+    <h2>Diagnostic</h2>
+    <dl>
+      <div><dt>RAW angle / STATUS / AGC / magnitude</dt><dd id="raw">—</dd></div>
+      <div><dt>Dates dérivées</dt><dd id="centers">—</dd></div>
+      <div><dt>Compteurs</dt><dd id="counters">—</dd></div>
+    </dl>
+  </section>
+  <script>
+  "use strict";
+  (function (global) {
+    const U32_MAX = 4294967295;
+    const U64_MAX = 18446744073709551615n;
+    const HISTORY_CAPACITY = 300;
+    const POLL_MS = 100;
+    const REQUEST_TIMEOUT_MS = 500;
+    const MAX_BODY_BYTES = 2048;
+    const STALE_MS = 500;
+    const PHASES = new Set(["WARMUP", "STOPPED", "STEADY", "ACCELERATING", "DECELERATING", "REVERSING", "INVALID"]);
+    const WIFI_STATES = new Set(["DOWN", "CONNECTING", "WAIT_IP", "READY"]);
+    const SOURCES = new Set(["REAL", "SIMULATED"]);
+    const PHASE_COUNT_KEYS = ["stopped", "steady", "accelerating", "decelerating", "reversing", "invalid"];
+    const COUNTER_KEYS = ["i2c_error", "diagnostic_error", "missed_deadline", "publish_drop", "http_reject", "json_overflow", "wifi_reconnect"];
+
+    function fail(message) { throw new Error(message); }
+    function isObject(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
+    function own(object, key) { return Object.prototype.hasOwnProperty.call(object, key); }
+    function requireField(object, key) { if (!own(object, key)) { fail("Champ absent : " + key); } return object[key]; }
+    function integer(value, min, max, name) { if (!Number.isInteger(value) || value < min || value > max) { fail("Entier invalide : " + name); } return value; }
+    function nullableInteger(value, min, max, name) { return value === null ? null : integer(value, min, max, name); }
+    function u64(value, nullable, name) {
+      if (value === null && nullable) { return null; }
+      if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,19})$/.test(value)) { fail("uint64 invalide : " + name); }
+      const parsed = BigInt(value);
+      if (parsed > U64_MAX) { fail("uint64 hors domaine : " + name); }
+      return value;
+    }
+    function bool(value, name) { if (typeof value !== "boolean") { fail("Booléen invalide : " + name); } return value; }
+    function nullableBool(value, name) { return value === null ? null : bool(value, name); }
+    function nullableObject(value, name) { if (!isObject(value)) { fail("Objet invalide : " + name); } return value; }
+    function validateCounts(value, keys, name) {
+      const object = nullableObject(value, name);
+      keys.forEach(function (key) { integer(requireField(object, key), 0, U32_MAX, name + "." + key); });
+      return object;
+    }
+    function validatePair(value, valid, min, max, name) {
+      if (valid && value === null) { fail("Valeur manquante : " + name); }
+      if (!valid && value !== null) { fail("Valeur invalide non nulle : " + name); }
+      return nullableInteger(value, min, max, name);
+    }
+
+    function validateSnapshot(value) {
+      if (!isObject(value)) { fail("Instantané invalide"); }
+      integer(requireField(value, "schema"), 1, 1, "schema");
+      const source = requireField(value, "source");
+      if (typeof source !== "string" || !SOURCES.has(source)) { fail("Source invalide"); }
+      u64(requireField(value, "boot_id"), false, "boot_id");
+      integer(requireField(value, "sequence"), 0, U32_MAX, "sequence");
+      const sampleUs = BigInt(u64(requireField(value, "sample_us"), false, "sample_us"));
+      const publishedUs = BigInt(u64(requireField(value, "published_us"), false, "published_us"));
+      const speedCenter = u64(requireField(value, "speed_center_us"), true, "speed_center_us");
+      const accelerationCenter = u64(requireField(value, "acceleration_center_us"), true, "acceleration_center_us");
+      if (sampleUs !== 0n && publishedUs !== 0n && publishedUs < sampleUs) { fail("Publication : published_us antérieur à sample_us"); }
+      if (sampleUs !== 0n && speedCenter !== null && BigInt(speedCenter) > sampleUs) { fail("Centre vitesse : speed_center_us postérieur à sample_us"); }
+      if (sampleUs !== 0n && accelerationCenter !== null && BigInt(accelerationCenter) > sampleUs) { fail("Centre accélération : acceleration_center_us postérieur à sample_us"); }
+      ["sample_age_us", "sample_dt_us", "i2c_duration_us", "diagnostic_age_us"].forEach(function (key) { nullableInteger(requireField(value, key), 0, U32_MAX, key); });
+      const raw = nullableObject(requireField(value, "raw"), "raw");
+      ["angle", "status", "agc", "magnitude"].forEach(function (key, index) { nullableInteger(requireField(raw, key), 0, [4095, 255, 255, 65535][index], "raw." + key); });
+      const valid = nullableObject(requireField(value, "valid"), "valid");
+      const angleValid = bool(requireField(valid, "angle"), "valid.angle");
+      const speedValid = bool(requireField(valid, "speed"), "valid.speed");
+      const accelerationValid = bool(requireField(valid, "acceleration"), "valid.acceleration");
+      const magnetOk = nullableBool(requireField(value, "magnet_ok"), "magnet_ok");
+      validatePair(requireField(value, "angle_mdeg"), angleValid, 0, U32_MAX, "angle_mdeg");
+      validatePair(requireField(value, "speed_mdeg_s"), speedValid, -2147483648, 2147483647, "speed_mdeg_s");
+      validatePair(requireField(value, "acceleration_mdeg_s2"), accelerationValid, -2147483648, 2147483647, "acceleration_mdeg_s2");
+      if (speedValid && (!angleValid || magnetOk !== true || speedCenter === null)) { fail("Vitesse incohérente"); }
+      if (accelerationValid && (!speedValid || accelerationCenter === null)) { fail("Accélération incohérente"); }
+      const phase = requireField(value, "phase");
+      if (typeof phase !== "string" || !PHASES.has(phase)) { fail("Phase invalide"); }
+      validateCounts(requireField(value, "phase_counts"), PHASE_COUNT_KEYS, "phase_counts");
+      u64(requireField(value, "last_phase_us"), false, "last_phase_us");
+      validateCounts(requireField(value, "counters"), COUNTER_KEYS, "counters");
+      const wifi = nullableObject(requireField(value, "wifi"), "wifi");
+      const wifiState = requireField(wifi, "state");
+      if (typeof wifiState !== "string" || !WIFI_STATES.has(wifiState)) { fail("État Wi-Fi invalide"); }
+      if (typeof requireField(wifi, "ipv4") !== "string" || wifi.ipv4.length > 15) { fail("IPv4 invalide"); }
+      return value;
+    }
+
+    function createState(now) {
+      return { active: true, inFlight: false, timer: null, abort: null, frame: null, nextDue: now, backoff: POLL_MS, connection: "CONNECTING", reason: "", bootId: null, sequence: null, lastSnapshot: null, lastReceived: 0, lastRtt: 0, history: new Array(HISTORY_CAPACITY), historyLength: 0, historyIndex: 0, counters: null };
+    }
+    function sequenceNewer(candidate, previous) { const delta = (candidate - previous) >>> 0; return delta > 0 && delta < 2147483648; }
+    function resetSession(state, bootId) { state.bootId = bootId; state.sequence = null; state.lastSnapshot = null; state.lastReceived = 0; state.lastRtt = 0; state.historyLength = 0; state.historyIndex = 0; state.counters = null; }
+    function appendHistory(state, snapshot, receivedAt) {
+      const previous = state.historyLength === 0 ? null : state.history[(state.historyIndex + HISTORY_CAPACITY - 1) % HISTORY_CAPACITY];
+      const heldAcceleration = previous !== null && snapshot.valid.acceleration && previous.accelerationCenter === snapshot.acceleration_center_us;
+      state.history[state.historyIndex] = { receivedAt: receivedAt, angle: snapshot.valid.angle ? snapshot.angle_mdeg : null, speed: snapshot.valid.speed ? snapshot.speed_mdeg_s : null, acceleration: snapshot.valid.acceleration ? snapshot.acceleration_mdeg_s2 : null, accelerationCenter: snapshot.acceleration_center_us, heldAcceleration: heldAcceleration, phase: snapshot.phase };
+      state.historyIndex = (state.historyIndex + 1) % HISTORY_CAPACITY;
+      state.historyLength = Math.min(state.historyLength + 1, HISTORY_CAPACITY);
+    }
+    function applySnapshot(state, snapshot, receivedAt, rtt) {
+      validateSnapshot(snapshot);
+      if (state.bootId !== snapshot.boot_id) { resetSession(state, snapshot.boot_id); }
+      if (state.sequence !== null && !sequenceNewer(snapshot.sequence, state.sequence)) { return false; }
+      state.sequence = snapshot.sequence;
+      state.lastSnapshot = snapshot;
+      state.lastReceived = receivedAt;
+      state.lastRtt = rtt;
+      state.counters = snapshot.counters;
+      appendHistory(state, snapshot, receivedAt);
+      return true;
+    }
+    function snapshotAge(state, now) { if (state.lastSnapshot === null || state.lastSnapshot.sample_age_us === null) { return null; } return state.lastSnapshot.sample_age_us / 1000 + state.lastRtt + Math.max(0, now - state.lastReceived); }
+    function connectionForAge(state, now) { const age = snapshotAge(state, now); if (state.lastSnapshot === null || age === null || age > STALE_MS) { return "STALE"; } return "ONLINE"; }
+    function text(value) { return value === null || value === undefined ? "—" : String(value); }
+    function setText(view, id, value) { const node = view[id]; if (node) { node.textContent = text(value); } }
+    function renderHistory(canvas, state) {
+      if (!canvas || !canvas.getContext) { return; }
+      const context = canvas.getContext("2d"); const width = canvas.width; const height = canvas.height;
+      context.clearRect(0, 0, width, height); context.strokeStyle = "#365066"; context.beginPath(); context.moveTo(0, height / 2); context.lineTo(width, height / 2); context.stroke();
+      const values = []; for (let index = 0; index < state.historyLength; index += 1) { values.push(state.history[(state.historyIndex - state.historyLength + index + HISTORY_CAPACITY) % HISTORY_CAPACITY]); }
+      const scale = Math.max(1, ...values.filter(function (item) { return item.speed !== null; }).map(function (item) { return Math.abs(item.speed); }));
+      context.strokeStyle = "#75caff"; context.beginPath(); let drawing = false;
+      values.forEach(function (item, index) { if (item.speed === null) { drawing = false; return; } const x = values.length <= 1 ? 0 : (index * width) / (values.length - 1); const y = height / 2 - (item.speed / scale) * (height * .42); if (!drawing) { context.moveTo(x, y); drawing = true; } else { context.lineTo(x, y); } }); context.stroke();
+    }
+    function render(view, state, now) {
+      const snapshot = state.lastSnapshot; const age = snapshotAge(state, now); const connection = connectionForAge(state, now);
+      view.connection.className = "state " + (connection === "ONLINE" ? "ok" : "stale"); setText(view, "connection", connection === "ONLINE" ? "Connexion active" : "Données absentes ou périmées");
+      if (snapshot === null) { renderHistory(view.history, state); return; }
+      view.source.className = "state " + (snapshot.source === "SIMULATED" ? "simulated" : "real"); setText(view, "source", "Source : " + snapshot.source + (snapshot.source === "SIMULATED" ? " — données simulées" : ""));
+      setText(view, "angle", snapshot.valid.angle ? (snapshot.angle_mdeg / 1000).toFixed(3) + " °" : null);
+      setText(view, "speed", snapshot.valid.speed ? (snapshot.speed_mdeg_s / 1000).toFixed(3) + " °/s" : null);
+      setText(view, "acceleration", snapshot.valid.acceleration ? (snapshot.acceleration_mdeg_s2 / 1000).toFixed(3) + " °/s²" : null);
+      setText(view, "direction", !snapshot.valid.speed ? null : snapshot.speed_mdeg_s > 0 ? "horaire" : snapshot.speed_mdeg_s < 0 ? "anti-horaire" : "immobile");
+      setText(view, "phase", snapshot.phase); setText(view, "age", age === null ? null : Math.ceil(age) + " ms");
+      setText(view, "wifi", snapshot.wifi.state + (snapshot.wifi.ipv4 ? " — " + snapshot.wifi.ipv4 : ""));
+      setText(view, "magnet", snapshot.magnet_ok === null ? "inconnu" : snapshot.magnet_ok ? "valide" : "invalide");
+      setText(view, "raw", [snapshot.raw.angle, snapshot.raw.status, snapshot.raw.agc, snapshot.raw.magnitude].map(text).join(" / "));
+      setText(view, "centers", "v=" + text(snapshot.speed_center_us) + ", a=" + text(snapshot.acceleration_center_us));
+      setText(view, "counters", COUNTER_KEYS.map(function (key) { return key + "=" + snapshot.counters[key]; }).join(" · "));
+      renderHistory(view.history, state);
+    }
+    async function readJsonBody(response) {
+      const declaredLength = response.headers.get("content-length");
+      if (declaredLength !== null && (!/^[0-9]+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) { fail("Corps trop grand"); }
+      if (response.body === null || typeof response.body.getReader !== "function") { fail("Corps HTTP indisponible"); }
+      const reader = response.body.getReader(); const bytes = new Uint8Array(MAX_BODY_BYTES); let length = 0;
+      try {
+        for (;;) {
+          const part = await reader.read();
+          if (part.done) { break; }
+          if (!part.value || length + part.value.length > MAX_BODY_BYTES) { await reader.cancel(); fail("Corps trop grand"); }
+          bytes.set(part.value, length); length += part.value.length;
+        }
+      } finally { reader.releaseLock(); }
+      try { return new global.TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length)); } catch (error) { fail("UTF-8 invalide"); }
+    }
+    function schedulePoll(state, view, now) {
+      if (!state.active || state.inFlight || state.timer !== null) { return; }
+      const delay = Math.max(0, state.nextDue - now); state.timer = global.setTimeout(function () { state.timer = null; pollSnapshot(state, view); }, delay);
+    }
+    async function pollSnapshot(state, view) {
+      if (!state.active || state.inFlight) { return; }
+      const started = global.performance.now(); const controller = new global.AbortController(); const timeout = global.setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+      state.inFlight = true; state.abort = controller;
+      try {
+        const response = await global.fetch("/api/snapshot", { cache: "no-store", signal: controller.signal });
+        if (!response.ok || !/^application\/json(?:;|$)/i.test(response.headers.get("content-type") || "")) { fail("Réponse HTTP invalide"); }
+        const body = await readJsonBody(response);
+        if (!state.active) { return; }
+        const accepted = applySnapshot(state, JSON.parse(body), global.performance.now(), global.performance.now() - started); state.connection = accepted ? "ONLINE" : state.connection; state.reason = accepted ? "" : "Publication répétée ou ancienne"; state.backoff = POLL_MS;
+      } catch (error) { state.connection = "OFFLINE"; state.reason = error && error.message ? error.message : "Erreur réseau"; state.backoff = Math.min(state.backoff * 2, 2000); }
+      finally { global.clearTimeout(timeout); state.inFlight = false; state.abort = null; const now = global.performance.now(); state.nextDue = now + state.backoff; schedulePoll(state, view, now); render(view, state, now); if (view.notice) { view.notice.textContent = state.reason; } }
+    }
+    function refresh(view, state) { if (!state.active) { return; } render(view, state, global.performance.now()); state.frame = global.requestAnimationFrame(function () { refresh(view, state); }); }
+    function startMonitoring(view, configuration) { if (!view || !configuration || configuration.periodMs !== POLL_MS || configuration.timeoutMs !== REQUEST_TIMEOUT_MS) { fail("Configuration invalide"); } if (view.state) { return view.state; } const state = createState(global.performance.now()); view.state = state; schedulePoll(state, view, state.nextDue); refresh(view, state); return state; }
+    function stopMonitoring(view) { if (!view || !view.state) { return; } const state = view.state; state.active = false; if (state.timer !== null) { global.clearTimeout(state.timer); state.timer = null; } if (state.frame !== null) { global.cancelAnimationFrame(state.frame); state.frame = null; } if (state.abort !== null) { state.abort.abort(); } }
+    const api = { validateSnapshot: validateSnapshot, createState: createState, applySnapshot: applySnapshot, snapshotAge: snapshotAge, sequenceNewer: sequenceNewer, readJsonBody: readJsonBody, pollSnapshot: pollSnapshot, startMonitoring: startMonitoring, stopMonitoring: stopMonitoring, constants: { HISTORY_CAPACITY: HISTORY_CAPACITY, MAX_BODY_BYTES: MAX_BODY_BYTES, POLL_MS: POLL_MS, REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS, STALE_MS: STALE_MS } };
+    global.benchMonitor = api;
+    if (global.document) { const ids = ["connection", "source", "notice", "angle", "speed", "acceleration", "phase", "direction", "age", "wifi", "magnet", "raw", "centers", "counters", "history"]; const view = {}; ids.forEach(function (id) { view[id] = global.document.getElementById(id); }); startMonitoring(view, { periodMs: POLL_MS, timeoutMs: REQUEST_TIMEOUT_MS }); }
+  }(window));
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Watchdog indépendant du pilote
+level: 1.17
+links:
+- REQ007: L1Lldo6hYGVv8HOFF6cPs95-yG2jsrPWM4q08YtT7Rk=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §5 États
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  L’adaptateur doit posséder un watchdog propre sur IPC local proposé UDP 127.0.0.1:42421, trame 40 octets §5.3 avec epoch/séquence/date monotone commune. Nouvelle epoch, timeout ou invalidité IPC verrouillent le neutre, même dans une même epoch ; observation désarmée puis nouvel armement local requis avant reprise. Anciennes dates/séquences ne rafraîchissent rien. Mort du récepteur : axe zéro sous 110 ms proposés. Réestampiller une ancienne mesure est interdit ; suspension runtime reste une limite à mesurer.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

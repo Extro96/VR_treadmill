@@ -1,0 +1,17 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Compatibilité qualifiée
+level: 1.9
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  Les environnements Windows, Linux hôte et Steam Frame doivent être distingués ; aucune compatibilité de matériel, architecture CPU, runtime ou jeu ne doit être revendiquée sans essai identifié.
+verification: |
+  Matrice de qualification par cible et version, statut non testé explicitement conservé.

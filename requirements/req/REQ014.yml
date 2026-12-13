@@ -1,0 +1,16 @@
+active: true
+authority: architecte_proposition
+derived: false
+header: |
+  Usage réseau maîtrisé
+level: 1.13
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  Dérivation architecte de REQ007 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: derive_propose
+text: |
+  Le banc doit limiter les entrées de commande à une source et une session configurées, rester local au LAN de test et exiger un armement explicite. Il ne doit pas être présenté comme authentifié sur réseau hostile.
+verification: Injection de source étrangère, rejeu et transitions d’armement.

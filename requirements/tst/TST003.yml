@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Arrêt et validité
+level: 1.2
+links:
+- SWR004: l1iltyCKfey0OCMuNME6epgWem-_xV80gLA2ShxotVI=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Mesurer délai depuis arrêt de référence jusqu’à vitesse nulle, cible proposée ≤ 50 ms ; mesurer bruit de repos et justifier seuil/fenêtre. Injecter un défaut pendant mouvement et vérifier que le filtre ne prolonge pas la validité.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

@@ -1,0 +1,24 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-req
+  ref: REQ - base de revue du 22 novembre 2026
+  title: Cahier des charges
+header: |
+  Conception fonction par fonction
+level: 1.21
+links: []
+normative: true
+phase: banc_capteur
+ref: ''
+reviewed: null
+source: |
+  U05 ; docs/sources/instructions-complementaires.md ; docs/conception-detaillee/index.md
+status: impose
+text: |
+  Le dossier doit spécifier les fonctions firmware et de visualisation nécessaires au banc, avec signatures ou contrats, données, erreurs, état, contexte d’appel, temps, mémoire, concurrence et vérifications, sans livrer leur implémentation dans ce lot.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

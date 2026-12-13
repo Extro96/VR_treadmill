@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Estimation entière
+level: 1.2
+links:
+- REQ002: Sr9_U00kzR6O9ccNsCgY4lG0FNib3uff7Irxrt_H75E=
+- REQ017: HtyeCZ0YG_RNVfc9P8l2Ab_FydgWUtkILROg_QrvBD0=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §2 Acquisition
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  L’estimateur doit calculer delta modulo 4096, rejeter le demi-tour ambigu et les intervalles invalides, contrôler l’absence d’alias selon domaine mécanique, rebaser après défaut et calculer vitesse/position avec intermédiaires entiers 64 bits bornés. Circonférence, dt et limites sont positifs/bornés, signe vaut ± 1 ; vérifier chaque produit/addition avant calcul, notamment cumul int64 ; overflow potentiel invalide sans opération débordante.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Ordonnancement et concurrence
+level: 1.5
+links:
+- SWR002: mqmeFif89T0Pa_3mSRHkm1Mgyi4o-ewg3A-UOpMh5_E=
+- SWR008: bMGWyFtRWCldt6NlwtpdelGZwQZXTrZmLyRn8LkhiL0=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Tracer acquisition et émission sur cible avec charge réseau ; vérifier cible 1 kHz et intervalle valide ≤ 2 ms,250 Hz sans rafales de rattrapage, accès multicœur cohérents, verrouillage borné et compteurs de dépassement exacts. Sans carte ce test est non exécuté.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

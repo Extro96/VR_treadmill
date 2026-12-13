@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Diagnostic, séquences et sessions
+level: 1.36
+links:
+- REQ013: hNkEw44x7hlhg0RY0bX_Ft4L3R-bpnTllXNcd6z0I3Q=
+- REQ016: FdTCymVRXMEvg-rGOIL9BKcx4MoVkN5savvrCRBpjX4=
+- REQ023: kAF4bDlwHCMPTWQw8w4s9MA22UN2br9DjidS4vEzeb0=
+normative: true
+phase: banc_capteur
+ref: ''
+reviewed: null
+source: docs/conception-detaillee/firmware-capteur.md ; reseau-visualisation.md
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le snapshot doit fournir les compteurs fixes d’erreurs, échéances, rejets et transitions ; sa séquence progresse à publication et son boot_id change au redémarrage. Le navigateur doit distinguer réponse HTTP et nouvelle mesure, remettre son historique à zéro lors de changement de boot_id, signaler transitions entre polls sans inventer leur chronologie et conserver des graphes discontinus pour mesures invalides.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

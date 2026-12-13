@@ -1,0 +1,19 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Règles C embarqué
+level: 1.16
+links: []
+normative: true
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  U03; U02 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+   ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: impose
+text: |
+  Tout futur code C doit respecter C11 et les instructions C fournies par l’utilisateur dans la discussion du projet, notamment types entiers fixes, calcul sans flottants, documentation anglaise et modèle de fonctions prescrit. La politique U07/D-09 conserve l’interdiction d’allocateur dans notre code et autorise seulement les allocations internes SDK inventoriées ; le recours générique à malloc ne s’applique pas à nos données.
+verification: |
+  Audit statique propre, périmètre SDK et qualification des budgets/refus/fuite/fragmentation/reconnexions selon SWR025/TST004 ; aucun essai matériel revendiqué.

@@ -1,0 +1,16 @@
+active: true
+derived: false
+header: |
+  Fraîcheur et horloges
+level: '1.10'
+links:
+- REQ007: L1Lldo6hYGVv8HOFF6cPs95-yG2jsrPWM4q08YtT7Rk=
+- REQ009: TqvsiUTser3qXuqzakVhw7I3srXXaVW7dp_3TcfiI28=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §4.3–4.4 Horloges
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Les commandes non nulles doivent exiger un âge source borné après correspondance d’horloges ; ne jamais soustraire directement PC et ESP. Propositions : au moins 5 sondes, incertitude ≤ 10 ms, sonde ≤ 2 s, dérive majorée 200 ppm/horloge ; borne supérieure d’âge entre 0 et 50 ms, borne inférieure négative tolérée si incertitude. Futur démontré (borne supérieure<0) ou sync non prouvée = rejet/neutre. Correction D-06 préserve ancienne proposition et contre-exemple.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

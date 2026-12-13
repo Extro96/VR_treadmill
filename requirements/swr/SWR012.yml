@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Machine d’états de sûreté
+level: 1.11
+links:
+- REQ007: L1Lldo6hYGVv8HOFF6cPs95-yG2jsrPWM4q08YtT7Rk=
+normative: true
+ref: ''
+reviewed: null
+source: docs/specifications-logicielles.md ; §5 États
+status: solution_proposee_sous_contraintes_utilisateur
+text: |
+  Le récepteur doit appliquer DISARMED, SYNCING, READY, ARMED, FAULT et une confirmation locale explicite après trois données fraîches valides et synchronisation. Un défaut doit neutraliser et mémoriser sa cause ; aucun réarmement automatique. Watchdog proposé 100 ms avec contrôle ≤ 10 ms et neutre ≤ 110 ms hors suspension OS.
+verification: Voir TST liées ; aucune exécution matérielle revendiquée.

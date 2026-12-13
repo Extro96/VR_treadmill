@@ -1,0 +1,24 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Vitesse et accélération de référence
+level: 1.23
+links:
+- SWR030: _IPUa6Rgw9LEkxrrVjvpbgnCCbjUlULWms6v4o7aeyU=
+normative: true
+phase: banc_capteur
+ref: ''
+reviewed: null
+source: docs/conception-detaillee/ ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Sur traces angulaires bornées, vérifier repos, vitesses signées, rampes, temps irréguliers, fenêtre incomplète, timestamps aux centres, durée réelle d’accélération, wrap et bornes arithmétiques. Vérifier valeurs indisponibles pendant rebasage et aucune formule de diamètre dans le banc.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

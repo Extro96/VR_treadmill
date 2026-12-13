@@ -1,0 +1,24 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Phases et événements entre lectures
+level: 1.24
+links:
+- SWR031: SsdMHFmPhB-f1mQT3_uCRmwrcbYBg7ValOeUyxX_aNg=
+normative: true
+phase: banc_capteur
+ref: ''
+reviewed: null
+source: docs/conception-detaillee/ ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Tester accélération en rotation positive et négative, décélération dans les deux sens, bruit autour du repos et inversion ; le signe seul ne doit pas définir accélération/décélération. Produire une phase brève entre deux polls et vérifier incrément exact du compteur sans faux ordre d’événements ; vérifier saturation.
+verification: |
+  Voir méthodes TST du jalon ; aucun essai matériel/runtime revendiqué.

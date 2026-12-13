@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Exactitude des métriques et horloges
+level: '1.10'
+links:
+- SWR011: e8cHwUF3fgAo6zjn0i7o3J-GWQIeKDF2lvFcuC_wFVY=
+- SWR015: U_CO7TnOahXMtEqg3OwHm8VBElxJ1ReolvOVoi8TUpE=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Comparer émissions connues aux reçus ; contrôler pertes finales, trous comblés tardivement, doublons et désordre. Décaler origines d’horloge, injecter asymétrie/dérive ; vérifier RTT séparé, incertitude, rejet si sync insuffisante et délai aller non disponible sans preuve. Cas âge 850 ± 1000 µs chevauchant 0 admis, borne supérieure<0 rejetée, borne supérieure>50 ms rejetée.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

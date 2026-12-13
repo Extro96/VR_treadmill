@@ -1,0 +1,14 @@
+settings:
+  digits: 3
+  itemformat: yaml
+  parent: REQ
+  prefix: SWR
+  sep: ''
+attributes:
+  defaults:
+    doc:
+      name: treadmill-vr-swr
+      title: Spécifications logicielles
+      ref: SWR - propositions de réalisation du 22 novembre 2026
+      by: Projet Treadmill VR
+      copyright: Titularité et licence de publication à confirmer

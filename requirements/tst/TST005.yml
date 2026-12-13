@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Budget et profils mémoire
+level: 1.4
+links:
+- SWR006: etsS1L2VLZt90oAOCrqr8ND7D467V7_0G_IM-jX44ic=
+- SWR007: UucuqPrPDUViqYxbW_8VrDO6pCIujl8YwaAHxEshDjw=
+normative: true
+policy: U07_application_statique_SDK_encadre
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+   ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
+status: specifie_non_execute
+text: |
+  Pour chaque profil/cible confirmés, examiner carte de liens, inventaire, tailles/alignements/piles/régions disjointes et réserve du pic de tas SDK avec marge proposée 20 %. Ne pas doubler piles/TCB SDK et statiques ni capacités se recouvrant ; vérifier plus grand bloc pour besoins contigus. Provoquer dépassement statique et mémoire externe requise absente : build doit échouer. Qualifier séparément consommation dynamique et OOM sur carte, chemin critique interne, trace optionnelle et aucune transposition S3/WROOM.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

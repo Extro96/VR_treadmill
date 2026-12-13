@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Reproductibilité et licences
+level: 1.17
+links:
+- SWR022: LE_Ha_XC6v39Pb80g_RsTJYNfn4gApYMW02EZybh3E0=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Sur configuration vierge décrite, reproduire artefact/outillage avec versions figées ; vérifier notices/titulaires et absence de relicenciement implicite des dépendances ou de la conversation. Publication reste conditionnée à leur revue.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

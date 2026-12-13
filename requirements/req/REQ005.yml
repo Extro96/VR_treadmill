@@ -1,0 +1,17 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Adaptation système
+level: 1.4
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  U01; U02; U04 ; docs/sources/instructions-complementaires.md ; D-07 dans docs/decisions.md
+status: impose
+text: |
+  Les capacités et placements mémoire doivent être adaptables à la compilation, avec étude de la mémoire externe compatible avec le composant/module exact confirmé. Aucune PSRAM/SDRAM supplémentaire ni échange WROOM-32 vers S3 ne doit être présumé sans preuve et décision utilisateur.
+verification: |
+  Revue des profils interne et externe ; identification module et contraintes constructeur.

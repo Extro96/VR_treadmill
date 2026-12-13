@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Doorstop et provenance
+level: 1.18
+links:
+- SWR023: uHizF9nMa7dmDuvANphwgmJM9z1k6S0Sz6ZEmQwm-B4=
+- SWR027: RIj34rNDQN5wcAbq77jUyYSY-rhW8asie5EK8Z3RPKM=
+normative: true
+ref: ''
+reviewed: null
+source: |
+  docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
+status: specifie_non_execute
+text: |
+  Exécuter validation Doorstop sans clear/review global ; vérifier chaque REQ couverte par SWR et chaque SWR par TST, liens non cassés, champs origine/statut, JSON→transcription 10 messages,5 échanges, limite de complétude et registre de changements. Unreviewed ne signifie pas exigence utilisateur facultative.
+verification: |
+  Consigner configuration, procédure, résultats et verdict pass/fail/blocked lors de la campagne applicable.

@@ -1,0 +1,16 @@
+active: true
+authority: utilisateur
+derived: false
+header: |
+  Banc avant mécanique
+level: 1.0
+links: []
+normative: true
+ref: ''
+reviewed: null
+source: |
+  H05; U01 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
+status: impose
+text: |
+  Le système doit permettre un banc de table simulé sans matériel pour qualifier la chaîne de locomotion avant intégration mécanique.
+verification: Simulation de bout en bout puis compte rendu distinct réseau/VR.

@@ -1,0 +1,6 @@
+name = "python_developer"
+description = "Implement assigned Python changes."
+developer_instructions = """
+Load and follow the `implement-python` skill.
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

@@ -1,0 +1,6 @@
+name = "task_planner"
+description = "Plan dependent work from accepted decisions."
+developer_instructions = """
+Load and follow the `plan-development` skill.
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

@@ -1,0 +1,7 @@
+name = "esp_idf_tester"
+description = "Verify ESP32 runtime measurements and board acceptance criteria."
+developer_instructions = """
+Load and follow the `esp-idf-platform` skill.
+Also apply the `design-test-strategy` skill.
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

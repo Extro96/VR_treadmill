@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banc AS5600</title>
+<link rel="icon" href="data:,">
+<script src="/dashboard.js" defer></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10181d;color:#eef5f5;font:1rem system-ui}main{max-width:48rem;margin:auto;padding:2rem 1rem}h1{margin:0;font-size:2rem}
+#state{min-height:1.6em;color:#a6e8d2}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.6rem}dl div,details,figure{background:#1b282f;border-radius:.5rem;padding:1rem}dt,figcaption{color:#bacbd0}dd{margin:.4rem 0 0;font-size:1.3rem;font-variant-numeric:tabular-nums}figure{margin:0 0 .7rem}canvas{display:block;width:100%;height:auto;margin-top:.5rem}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<main>
+<h1>Banc AS5600</h1>
+<p id="state" role="status">Mesures indisponibles. Rechargez si cette page reste dans cet état.</p>
+<dl>
+<div><dt>Angle</dt><dd id="angle">—</dd></div>
+<div><dt>Vitesse</dt><dd id="speed">—</dd></div>
+<div><dt>Accélération</dt><dd id="acceleration">—</dd></div>
+<div><dt>Phase</dt><dd id="phase">—</dd></div>
+</dl>
+<figure><figcaption>Vitesse reçue · 60 derniers points au maximum</figcaption><canvas id="chart" width="600" height="120" role="img" aria-label="Historique de la vitesse angulaire"></canvas></figure>
+<details><summary>Diagnostic</summary><pre id="diagnostic">—</pre></details>
+</main>
+</html>

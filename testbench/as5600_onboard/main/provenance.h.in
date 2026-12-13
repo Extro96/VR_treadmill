@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MIT */
+/**
+ * \file            provenance.h
+ * \brief           Build input identities, separate from the binary artifact hash.
+ */
+#ifndef ONBOARD_PROVENANCE_H
+#define ONBOARD_PROVENANCE_H /* Generated provenance header guard. */
+
+/******************************************************************************/
+/*                               PUBLIC DEFINES                               */
+/******************************************************************************/
+
+/* ---------------------------- PROVENANCE DEFINES -------------------------- */
+#define SOURCE_SHA256 "@SOURCE_SHA256@" /* Exact source manifest SHA256. */
+#define SDKCONFIG_SHA256 "@SDKCONFIG_SHA256@" /* Effective build sdkconfig SHA256. */
+
+#endif /* ONBOARD_PROVENANCE_H */
+

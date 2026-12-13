@@ -1,0 +1,6 @@
+name = "tester"
+description = "Verify functional, resource, timing and electrical criteria independently when assigned."
+developer_instructions = """
+Load and follow the `design-test-strategy` skill.
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

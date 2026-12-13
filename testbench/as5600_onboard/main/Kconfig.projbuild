@@ -1,0 +1,49 @@
+menu "Onboard local Wi-Fi profile"
+config ONBOARD_WIFI_SSID
+    string "Local station SSID (private configuration only)"
+    default ""
+config ONBOARD_WIFI_PASSWORD
+    string "Local station password (private configuration only)"
+    default ""
+config ONBOARD_CAPTURE_TEST_OUTAGE
+    bool "One short station disconnect for the capture bench test"
+    default n
+    help
+        Once per boot, deliberately disconnect the station after it has an
+        address. Use only in a dedicated bench verification build.
+config ONBOARD_WIFI_DIRECT_AP
+    bool "Run the bench as an isolated diagnostic access point"
+    default n
+    depends on !ONBOARD_CAPTURE_TEST_OUTAGE
+    help
+        Use the private SSID and password for one WPA2 client.
+        Provide an IPv4 address without a default gateway.
+config ONBOARD_WIFI_DIAGNOSTICS
+    bool "Log station signal and disconnect counters on the serial console"
+    default n
+    depends on !ONBOARD_WIFI_DIRECT_AP
+    help
+        Enable bounded passive diagnostics for a dedicated bench build.
+config ONBOARD_TCP_TRACE
+    bool "Trace TCP handshakes at the station driver boundary"
+    default n
+    depends on ONBOARD_WIFI_DIAGNOSTICS
+    help
+        Enable bounded UART tracing of TCP port 80 handshakes on a dedicated
+        station build. No packet payload is retained.
+config ONBOARD_LWIP_TRACE
+    bool "Trace lwIP listener and accept decisions"
+    default n
+    depends on ONBOARD_TCP_TRACE
+    help
+        Instrument the pinned SDK TCP input and socket accept paths in the
+        build directory while preserving the original queue and memory limits.
+config ONBOARD_LWIP_SYN_RCVD_TIMEOUT_MS
+    int "SYN-RCVD lifetime for the instrumented bench (milliseconds)"
+    range 1000 20000
+    default 20000
+    depends on ONBOARD_LWIP_TRACE
+    help
+        Override the passive handshake lifetime only in the instrumented
+        bench build. The default matches the pinned SDK.
+endmenu

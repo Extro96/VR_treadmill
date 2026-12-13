@@ -1,0 +1,5 @@
+/build/
+/*.dll
+__pycache__/
+/build-private/
+/wifi.local.defaults

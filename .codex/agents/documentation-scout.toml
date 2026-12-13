@@ -1,0 +1,8 @@
+name = "documentation_scout"
+sandbox_mode = "read-only"
+description = "Map authoritative documentation read-only."
+developer_instructions = """
+Load and follow the `map-documentation` skill.
+Operate read-only. Never edit files.
+Use the assigned scope and acceptance criteria. Do not spawn additional agents.
+"""

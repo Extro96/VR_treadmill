@@ -1,35 +1,46 @@
-idf_component_register(SRCS "onboard.c" "onboard_sdk.c" "onboard_json.c" "onboard_network.c" "onboard_capture.c" "onboard_stream.c"
-    "../../../firmware/main/bench_network_deadline.c" "../../../firmware/main/bench_sensor_diag_frame.c"
+if(CONFIG_ONBOARD_CAPTURE_UDP)
+    set(onboard_stream_source "onboard_udp.c")
+else()
+    set(onboard_stream_source "onboard_stream.c")
+endif()
+if(NOT CONFIG_ONBOARD_CAPTURE_UDP_ONLY)
+    set(onboard_http_sources "onboard_json.c" "../../../firmware/main/bench_network_deadline.c")
+    set(onboard_http_assets EMBED_TXTFILES "web/index.html" "web/dashboard.js")
+endif()
+idf_component_register(SRCS "onboard.c" "onboard_sdk.c" "onboard_network.c" "onboard_capture.c" "${onboard_stream_source}"
+    "../../../firmware/main/bench_sensor_diag_frame.c" ${onboard_http_sources}
     INCLUDE_DIRS "." "${CMAKE_CURRENT_BINARY_DIR}" "../../../firmware/main/include"
     PRIV_REQUIRES rotation_core bench_types esp_driver_i2c esp_driver_uart esp_timer esp_system esp_hw_support esp_rom freertos heap esp_wifi esp_netif esp_event esp_http_server lwip nvs_flash
-    EMBED_TXTFILES "web/index.html" "web/dashboard.js")
+    ${onboard_http_assets})
 
-# Keep dashboard payloads within the sizes used for the bench qualification.
-file(SIZE "${CMAKE_CURRENT_SOURCE_DIR}/web/index.html" dashboard_html_bytes)
-file(SIZE "${CMAKE_CURRENT_SOURCE_DIR}/web/dashboard.js" dashboard_js_bytes)
-if(dashboard_html_bytes GREATER 2048 OR dashboard_js_bytes GREATER 10240)
-    message(FATAL_ERROR "Dashboard exceeds its per-response payload budget")
-endif()
-
-# Generate a small immutable gzip response without using ESP32 CPU or heap to compress.
 idf_build_get_property(dashboard_python PYTHON)
-set(dashboard_gzip "${CMAKE_CURRENT_BINARY_DIR}/dashboard_js.gz")
-execute_process(
-    COMMAND "${dashboard_python}" -c
-        "import gzip,pathlib,sys; sys.stdout.buffer.write(gzip.compress(pathlib.Path(sys.argv[1]).read_bytes(),mtime=0))"
-        "${CMAKE_CURRENT_SOURCE_DIR}/web/dashboard.js"
-    OUTPUT_FILE "${dashboard_gzip}"
-    COMMAND_ERROR_IS_FATAL ANY)
-file(SIZE "${dashboard_gzip}" dashboard_gzip_bytes)
-if(dashboard_gzip_bytes GREATER 4096)
-    message(FATAL_ERROR "Compressed dashboard exceeds its 4 KiB response budget")
+if(NOT CONFIG_ONBOARD_CAPTURE_UDP_ONLY)
+    # Keep dashboard payloads within the sizes used for the bench qualification.
+    file(SIZE "${CMAKE_CURRENT_SOURCE_DIR}/web/index.html" dashboard_html_bytes)
+    file(SIZE "${CMAKE_CURRENT_SOURCE_DIR}/web/dashboard.js" dashboard_js_bytes)
+    if(dashboard_html_bytes GREATER 2048 OR dashboard_js_bytes GREATER 10240)
+        message(FATAL_ERROR "Dashboard exceeds its per-response payload budget")
+    endif()
+
+    # Generate a small immutable gzip response without using ESP32 CPU or heap to compress.
+    set(dashboard_gzip "${CMAKE_CURRENT_BINARY_DIR}/dashboard_js.gz")
+    execute_process(
+        COMMAND "${dashboard_python}" -c
+            "import gzip,pathlib,sys; sys.stdout.buffer.write(gzip.compress(pathlib.Path(sys.argv[1]).read_bytes(),mtime=0))"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/dashboard.js"
+        OUTPUT_FILE "${dashboard_gzip}"
+        COMMAND_ERROR_IS_FATAL ANY)
+    file(SIZE "${dashboard_gzip}" dashboard_gzip_bytes)
+    if(dashboard_gzip_bytes GREATER 4096)
+        message(FATAL_ERROR "Compressed dashboard exceeds its 4 KiB response budget")
+    endif()
+    target_add_binary_data(${COMPONENT_LIB} "${dashboard_gzip}" BINARY)
 endif()
-target_add_binary_data(${COMPONENT_LIB} "${dashboard_gzip}" BINARY)
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Werror -pedantic -std=c11
     -Werror=unused-function -Werror=unused-variable -Werror=unused-but-set-variable
     -Werror=extra -Werror=unused-parameter -Werror=sign-compare -Werror=enum-conversion)
 set_target_properties(${COMPONENT_LIB} PROPERTIES C_STANDARD 11 C_EXTENSIONS NO)
-set_property(SOURCE onboard_sdk.c onboard_network.c onboard_tcp_trace.c onboard_stream.c APPEND PROPERTY COMPILE_DEFINITIONS "asm=__asm__")
+set_property(SOURCE onboard_sdk.c onboard_network.c onboard_tcp_trace.c "${onboard_stream_source}" APPEND PROPERTY COMPILE_DEFINITIONS "asm=__asm__")
 if(CONFIG_ONBOARD_TCP_TRACE)
     target_sources(${COMPONENT_LIB} PRIVATE "onboard_tcp_trace.c")
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=wlanif_input" "-Wl,--wrap=esp_netif_transmit_wrap")
@@ -74,7 +85,7 @@ set(provenance_inputs CMakeLists.txt build.ps1 sdkconfig.defaults main/CMakeList
     main/onboard.c main/onboard.h main/onboard_sdk.c main/onboard_sdk.h main/provenance.h.in
     main/onboard_json.c main/onboard_json.h main/onboard_network.c main/onboard_network.h
     main/onboard_capture.c main/onboard_capture.h
-    main/onboard_stream.c main/onboard_stream.h
+    main/onboard_stream.c main/onboard_udp.c main/onboard_stream.h
     main/onboard_tcp_trace.c main/onboard_tcp_trace.h
     main/onboard_lwip_trace.h main/instrument_lwip.py
     main/Kconfig.projbuild main/web/index.html main/web/dashboard.js

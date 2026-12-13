@@ -25,6 +25,7 @@
 #define CAPTURE_U32_BITS UINT32_C(32)             /* Width of one binary scalar word. */
 #define CAPTURE_U32_BYTES UINT32_C(4)             /* Encoded width of one unsigned scalar. */
 #define CAPTURE_U64_BYTES UINT32_C(8)             /* Encoded width of one unsigned 64-bit scalar. */
+#define CAPTURE_BYTE_BITS UINT32_C(8)              /* Bits in a wire octet. */
 #define CAPTURE_MAGIC_0 UINT8_C('C')              /* First CAP1 magic byte. */
 #define CAPTURE_MAGIC_1 UINT8_C('A')              /* Second CAP1 magic byte. */
 #define CAPTURE_MAGIC_2 UINT8_C('P')              /* Third CAP1 magic byte. */
@@ -42,6 +43,13 @@
 #define CAPTURE_ROW_NATIVE_OFFSET UINT32_C(24)    /* CAP1 row native error field offset. */
 #define CAPTURE_ROW_ADMISSION_OFFSET UINT32_C(28) /* CAP1 row admission error field offset. */
 #define CAPTURE_ROW_SKIPPED_OFFSET UINT32_C(32)   /* CAP1 row skipped slot field offset. */
+
+/* ------------------------- UDP CAPTURE DEFINES ---------------------------- */
+
+#define CAPTURE_UDP_MAGIC "UD01"                   /* UDP capture format signature. */
+#define CAPTURE_UDP_MAGIC_BYTES UINT32_C(4)        /* Encoded signature width without its terminator. */
+#define CAPTURE_UDP_RESERVED_OFFSET UINT32_C(4)    /* Reserved UDP header field offset. */
+#define CAPTURE_UDP_SESSION_OFFSET UINT32_C(8)     /* UDP session field offset. */
 
 /******************************************************************************/
 /*                               PRIVATE TYPES                                */
@@ -142,7 +150,7 @@ static void prv_write_u32(uint8_t* output, uint32_t offset, uint32_t value)
     /* Serialize the fixed-width value without host-endian assumptions. */
     for (index = ONBOARD_ZERO; index < CAPTURE_U32_BYTES; ++index)
     {
-        output[offset + index] = (uint8_t)(value >> (index * UINT8_C(8)));
+        output[offset + index] = (uint8_t)(value >> (index * CAPTURE_BYTE_BITS));
     }
 }
 
@@ -159,7 +167,7 @@ static void prv_write_u64(uint8_t* output, uint32_t offset, uint64_t value)
     /* Serialize the fixed-width value without host-endian assumptions. */
     for (index = ONBOARD_ZERO; index < CAPTURE_U64_BYTES; ++index)
     {
-        output[offset + index] = (uint8_t)(value >> (index * UINT8_C(8)));
+        output[offset + index] = (uint8_t)(value >> (index * CAPTURE_BYTE_BITS));
     }
 }
 
@@ -183,6 +191,59 @@ static void prv_write_header(uint8_t* output, uint32_t oldest, uint32_t newest, 
     prv_write_u32(output, CAPTURE_HEADER_NEWEST_OFFSET, newest);
     prv_write_u32(output, CAPTURE_HEADER_FIRST_OFFSET, first);
     prv_write_u32(output, CAPTURE_HEADER_COUNT_OFFSET, count);
+}
+
+/**
+ * \brief           Serialize one capture into a fixed wire row.
+ * \param[out]      row: Writable row of `ONBOARD_CAPTURE_ROW_BYTES` octets.
+ * \param[in]       sequence: Expected nonzero committed sequence.
+ * \param[out]      sensor_end_us: Optional reconstructed I2C completion time, or `0` if unavailable.
+ * \return          `TRUE` when the entire row matches the expected sequence.
+ */
+static bool prv_copy_row(uint8_t* row, uint32_t sequence, uint64_t* sensor_end_us)
+{
+    uint64_t scheduled = CAPTURE_U64_ZERO;
+    uint32_t slot = prv_slot(sequence);
+    uint32_t before = atomic_load_explicit(&capture.stamps[slot], memory_order_seq_cst);
+    uint32_t after = CAPTURE_EMPTY_SEQUENCE;
+    uint32_t start_delay = ONBOARD_ZERO;
+    uint32_t duration = ONBOARD_ZERO;
+    bool copied = FALSE;
+
+    /* Serialize the slot only while it can still contain the requested capture. */
+    if (before == sequence)
+    {
+        scheduled = (uint64_t)atomic_load_explicit(&capture.scheduled_high[slot], memory_order_seq_cst)
+                    << CAPTURE_U32_BITS;
+        scheduled |= (uint64_t)atomic_load_explicit(&capture.scheduled_low[slot], memory_order_seq_cst);
+        start_delay = atomic_load_explicit(&capture.start_delay[slot], memory_order_seq_cst);
+        duration = atomic_load_explicit(&capture.duration[slot], memory_order_seq_cst);
+        prv_write_u32(row, CAPTURE_ROW_SEQUENCE_OFFSET, sequence);
+        prv_write_u64(row, CAPTURE_ROW_SCHEDULED_OFFSET, scheduled);
+        prv_write_u32(row, CAPTURE_ROW_DELAY_OFFSET, start_delay);
+        prv_write_u32(row, CAPTURE_ROW_DURATION_OFFSET, duration);
+        prv_write_u32(row, CAPTURE_ROW_MAGNETIC_OFFSET,
+                      atomic_load_explicit(&capture.magnetic[slot], memory_order_seq_cst));
+        prv_write_u32(row, CAPTURE_ROW_NATIVE_OFFSET,
+                      atomic_load_explicit(&capture.native_error[slot], memory_order_seq_cst));
+        prv_write_u32(row, CAPTURE_ROW_ADMISSION_OFFSET,
+                      atomic_load_explicit(&capture.admission_error[slot], memory_order_seq_cst));
+        prv_write_u32(row, CAPTURE_ROW_SKIPPED_OFFSET,
+                      atomic_load_explicit(&capture.skipped[slot], memory_order_seq_cst));
+
+        /* Discard the row if the writer started replacing it during serialization. */
+        after = atomic_load_explicit(&capture.stamps[slot], memory_order_seq_cst);
+        copied = (after == sequence);
+    }
+
+    /* Reconstruct I2C completion only from coherent and nonsaturated fields. */
+    if ((copied == TRUE) && (sensor_end_us != NULL) && (start_delay < UINT32_MAX) && (duration < UINT32_MAX) &&
+        (scheduled <= (UINT64_MAX - start_delay - duration)))
+    {
+        *sensor_end_us = scheduled + start_delay + duration;
+    }
+
+    return copied;
 }
 
 /******************************************************************************/
@@ -264,16 +325,12 @@ void onboard_capture_record(const onboard_input_t* input, int32_t admission_erro
 int32_t onboard_capture_export(uint32_t after, bool initial, void* output, uint32_t capacity, uint32_t* length)
 {
     uint8_t* bytes = (uint8_t*)output;
-    uint64_t scheduled = CAPTURE_U64_ZERO;
     uint32_t newest = CAPTURE_EMPTY_SEQUENCE;
     uint32_t oldest = CAPTURE_EMPTY_SEQUENCE;
     uint32_t first = CAPTURE_EMPTY_SEQUENCE;
     uint32_t count = CAPTURE_EMPTY_SEQUENCE;
     uint32_t index = ONBOARD_ZERO;
     uint32_t sequence = CAPTURE_EMPTY_SEQUENCE;
-    uint32_t slot = ONBOARD_ZERO;
-    uint32_t before = CAPTURE_EMPTY_SEQUENCE;
-    uint32_t after_stamp = CAPTURE_EMPTY_SEQUENCE;
     uint32_t row_offset = ONBOARD_ZERO;
     int32_t ret = 0;
 
@@ -334,37 +391,15 @@ int32_t onboard_capture_export(uint32_t after, bool initial, void* output, uint3
     /* Copy only slots whose sequence remains stable before and after all atomic field reads. */
     if ((ret == 0) && (count > CAPTURE_EMPTY_SEQUENCE))
     {
-        for (index = ONBOARD_ZERO; index < count; ++index)
+        for (index = ONBOARD_ZERO; (index < count) && (ret == 0); ++index)
         {
             sequence = first + index;
-            slot = prv_slot(sequence);
-            before = atomic_load_explicit(&capture.stamps[slot], memory_order_seq_cst);
             row_offset = ONBOARD_CAPTURE_HEADER_BYTES + (index * ONBOARD_CAPTURE_ROW_BYTES);
 
-            scheduled = (uint64_t)atomic_load_explicit(&capture.scheduled_high[slot], memory_order_seq_cst)
-                        << CAPTURE_U32_BITS;
-            scheduled |= (uint64_t)atomic_load_explicit(&capture.scheduled_low[slot], memory_order_seq_cst);
-            prv_write_u32(bytes, row_offset + CAPTURE_ROW_SEQUENCE_OFFSET, sequence);
-            prv_write_u64(bytes, row_offset + CAPTURE_ROW_SCHEDULED_OFFSET, scheduled);
-            prv_write_u32(bytes, row_offset + CAPTURE_ROW_DELAY_OFFSET,
-                          atomic_load_explicit(&capture.start_delay[slot], memory_order_seq_cst));
-            prv_write_u32(bytes, row_offset + CAPTURE_ROW_DURATION_OFFSET,
-                          atomic_load_explicit(&capture.duration[slot], memory_order_seq_cst));
-            prv_write_u32(bytes, row_offset + CAPTURE_ROW_MAGNETIC_OFFSET,
-                          atomic_load_explicit(&capture.magnetic[slot], memory_order_seq_cst));
-            prv_write_u32(bytes, row_offset + CAPTURE_ROW_NATIVE_OFFSET,
-                          atomic_load_explicit(&capture.native_error[slot], memory_order_seq_cst));
-            prv_write_u32(bytes, row_offset + CAPTURE_ROW_ADMISSION_OFFSET,
-                          atomic_load_explicit(&capture.admission_error[slot], memory_order_seq_cst));
-            prv_write_u32(bytes, row_offset + CAPTURE_ROW_SKIPPED_OFFSET,
-                          atomic_load_explicit(&capture.skipped[slot], memory_order_seq_cst));
-            after_stamp = atomic_load_explicit(&capture.stamps[slot], memory_order_seq_cst);
-
             /* Reject the entire transient body instead of exposing a mixed capture. */
-            if ((before != sequence) || (after_stamp != sequence))
+            if (prv_copy_row(bytes + row_offset, sequence, NULL) == FALSE)
             {
                 ret = BENCH_ERROR_BUSY;
-                break;
             }
         }
     }
@@ -377,3 +412,65 @@ int32_t onboard_capture_export(uint32_t after, bool initial, void* output, uint3
 
     return ret;
 }
+
+/**
+ * \brief           Serialize the newest capture strictly after the caller's cursor.
+ * \param[in]       after: Last selected UDP sequence, or `0`.
+ * \param[out]      output: Writable fixed UDP datagram.
+ * \param[in]       capacity: Output buffer capacity in octets.
+ * \param[out]      sequence: New encoded sequence or `0` when no row was selected.
+ * \param[out]      sensor_end_us: Optional I2C completion time or `0` when unavailable.
+ * \return          `0` on success, `BENCH_ERROR_BUSY` on concurrent overwrite, another error otherwise.
+ */
+int32_t onboard_capture_latest_udp(uint32_t after, void* output, uint32_t capacity, uint32_t* sequence,
+                                   uint64_t* sensor_end_us)
+{
+    uint8_t* bytes = (uint8_t*)output;
+    uint32_t newest = CAPTURE_EMPTY_SEQUENCE;
+    uint32_t index = ONBOARD_ZERO;
+    int32_t ret = 0;
+
+    /* Validate the caller's storage before exposing any output. */
+    if ((output == NULL) || (sequence == NULL) || (capacity < ONBOARD_CAPTURE_UDP_BYTES))
+    {
+        ret = BENCH_ERROR_ARGUMENT;
+    }
+
+    /* Validate the active capture session before reading its newest cursor. */
+    if ((ret == 0) && ((capture.initialized == FALSE) || (capture.session == CAPTURE_U64_ZERO)))
+    {
+        ret = BENCH_ERROR_STATE;
+    }
+
+    /* Copy at most one coherent row, leaving no cursor on an overwrite race. */
+    if (ret == 0)
+    {
+        *sequence = CAPTURE_EMPTY_SEQUENCE;
+        if (sensor_end_us != NULL)
+        {
+            *sensor_end_us = CAPTURE_U64_ZERO;
+        }
+
+        newest = atomic_load_explicit(&capture.newest, memory_order_seq_cst);
+        if ((newest > after) &&
+            (prv_copy_row(bytes + ONBOARD_CAPTURE_UDP_HEADER_BYTES, newest, sensor_end_us) == FALSE))
+        {
+            ret = BENCH_ERROR_BUSY;
+        }
+    }
+
+    /* Add the immutable session envelope before publishing the datagram sequence. */
+    if ((ret == 0) && (newest > after))
+    {
+        for (index = ONBOARD_ZERO; index < CAPTURE_UDP_MAGIC_BYTES; ++index)
+        {
+            bytes[index] = (uint8_t)CAPTURE_UDP_MAGIC[index];
+        }
+        prv_write_u32(bytes, CAPTURE_UDP_RESERVED_OFFSET, ONBOARD_ZERO);
+        prv_write_u64(bytes, CAPTURE_UDP_SESSION_OFFSET, capture.session);
+        *sequence = newest;
+    }
+
+    return ret;
+}
+

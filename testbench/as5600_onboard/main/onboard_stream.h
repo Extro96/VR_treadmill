@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /**
  * \file            onboard_stream.h
- * \brief           Service-owned TCP capture stream.
+ * \brief           Service-owned live capture stream.
  */
 
 #ifndef ONBOARD_STREAM_H
@@ -20,7 +20,7 @@
 
 /* ---------------------------- RESOURCE DEFINES ---------------------------- */
 #define ONBOARD_STREAM_STATIC_LIMIT UINT32_C(1280) /* Stream state included in the existing network budget. */
-#define ONBOARD_STREAM_SOCKETS UINT32_C(2)         /* One listener and one connected client. */
+#define ONBOARD_STREAM_SOCKETS UINT32_C(2)         /* Socket reservation covers the reference TCP profile. */
 
 /******************************************************************************/
 /*                         PUBLIC FUNCTION PROTOTYPES                         */

@@ -8,6 +8,7 @@ config ONBOARD_WIFI_PASSWORD
 config ONBOARD_CAPTURE_TEST_OUTAGE
     bool "One short station disconnect for the capture bench test"
     default n
+    depends on !ONBOARD_CAPTURE_UDP_ONLY
     help
         Once per boot, deliberately disconnect the station after it has an
         address. Use only in a dedicated bench verification build.
@@ -24,6 +25,20 @@ config ONBOARD_WIFI_DIAGNOSTICS
     depends on !ONBOARD_WIFI_DIRECT_AP
     help
         Enable bounded passive diagnostics for a dedicated bench build.
+config ONBOARD_CAPTURE_UDP
+    bool "Replace the TCP capture stream with the bench UDP stream"
+    default n
+    help
+        Enable the one-subscriber UDP stream on port 8082. HTTP capture
+        export remains present and the acquisition is independent.
+config ONBOARD_CAPTURE_UDP_ONLY
+    bool "Reserve the capture service for UDP and omit HTTP"
+    default n
+    depends on ONBOARD_CAPTURE_UDP
+    help
+        Keep the acquisition ring and UART diagnostics while deploying UDP
+        without the HTTP server, page, or capture endpoint. Set the SDK
+        dynamic Wi-Fi transmit buffer ceiling to 24 for this bench profile.
 config ONBOARD_TCP_TRACE
     bool "Trace TCP handshakes at the station driver boundary"
     default n

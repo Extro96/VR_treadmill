@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /**
  * \file            onboard_network.c
- * \brief           Core-one standard SDK station and one-session HTTP diagnostics.
+ * \brief           Core-one SDK network transport and optional HTTP diagnostics.
  */
 
 /******************************************************************************/
@@ -9,7 +9,7 @@
 /******************************************************************************/
 
 #include "onboard_network.h"
-#include "onboard_capture.h"
+
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
@@ -17,23 +17,29 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+
+#include "sdkconfig.h"
+
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* HTTP-only SDK and application interfaces. */
+#include "bench_network_deadline.h"
+#include "esp_heap_caps.h"
+#include "esp_http_server.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lwip/sockets.h"
+#include "onboard_capture.h"
 #include "onboard_json.h"
 #include "onboard_sdk.h"
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
+
 #include "onboard_stream.h"
-#include "bench_network_deadline.h"
 #include "esp_event.h"
-#include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "esp_wifi_default.h"
-#include "esp_heap_caps.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "lwip/sockets.h"
 #include "nvs_flash.h"
-#include "sdkconfig.h"
 #if defined(CONFIG_ONBOARD_TCP_TRACE) /* Diagnostic build only. */
 #include "onboard_tcp_trace.h"
 #endif /* defined(CONFIG_ONBOARD_TCP_TRACE) */
@@ -44,8 +50,24 @@
 
 /* ---------------------------- RESOURCE DEFINES ---------------------------- */
 
-#define SDK_ZERO UINT32_C(0)                  /* Empty count, index or socket option result. */
-#define SDK_ONE UINT32_C(1)                   /* Single client or one bounded increment. */
+#define SDK_ZERO UINT32_C(0)                 /* Empty count, index or socket option result. */
+#define SDK_ONE UINT32_C(1)                  /* Single client or one bounded increment. */
+#define SDK_SSID_BYTES UINT32_C(32)          /* Maximum station SSID byte length. */
+#define SDK_PASSWORD_BYTES UINT32_C(64)      /* Maximum SDK password array capacity. */
+#define SDK_ABI_BYTES UINT32_C(4)            /* ESP32 SDK native integer and size width. */
+#define SDK_BYTE_BITS UINT32_C(8)            /* Wire and SDK byte width required by this adapter. */
+#define SDK_WIFI_RX_STATIC UINT32_C(6)       /* Pinned SDK static receive buffers. */
+#define SDK_WIFI_RX_DYNAMIC UINT32_C(8)      /* Pinned SDK dynamic receive buffer ceiling. */
+#if defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Allow a larger transmit queue for the UDP-only profile. */
+#define SDK_WIFI_TX_DYNAMIC UINT32_C(24)     /* UDP-only SDK dynamic transmit buffer ceiling. */
+#else                                        /* Preserve the qualified limits for builds with HTTP. */
+#define SDK_WIFI_TX_DYNAMIC UINT32_C(16)     /* Mixed-profile SDK dynamic transmit buffer ceiling. */
+#endif                                       /* defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
+#define SDK_ATOMIC_ALWAYS UINT32_C(2)        /* C11 atomic operations are always lock-free. */
+
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* HTTP server resource and wire limits. */
+/* ------------------------------- HTTP DEFINES ----------------------------- */
+
 #define SDK_INVALID_FD INT32_C(-1)            /* No socket is assigned to the static session slot. */
 #define SDK_HTTP_PORT UINT16_C(80)            /* Local diagnostics TCP port. */
 #define SDK_HTTP_BACKLOG UINT16_C(4)          /* Pending TCP connections allowed by the HTTP listener. */
@@ -58,16 +80,6 @@
 #define SDK_HTTP_CORE INT32_C(1)              /* Keep network work off the acquisition core. */
 #define SDK_HTTP_WAIT_SECONDS UINT16_C(1)     /* Coarse SDK fallback; overrides enforce the session budget. */
 #define SDK_HTTP_INTERNAL_SOCKETS UINT32_C(3) /* SDK control and listener socket allowance. */
-#define SDK_SSID_BYTES UINT32_C(32)           /* Maximum station SSID byte length. */
-#define SDK_PASSWORD_BYTES UINT32_C(64)       /* Maximum SDK password array capacity. */
-#define SDK_ABI_BYTES UINT32_C(4)             /* ESP32 SDK native integer and size width. */
-#define SDK_BYTE_BITS UINT32_C(8)             /* Wire and SDK byte width required by this adapter. */
-#define SDK_WIFI_RX_STATIC UINT32_C(6)        /* Pinned SDK static receive buffers. */
-#define SDK_WIFI_RX_DYNAMIC UINT32_C(8)       /* Pinned SDK dynamic receive buffer ceiling. */
-#define SDK_WIFI_TX_DYNAMIC UINT32_C(16)      /* Pinned SDK dynamic transmit buffer ceiling. */
-#define SDK_ATOMIC_ALWAYS UINT32_C(2)         /* C11 atomic operations are always lock-free. */
-
-/* ------------------------------- HTTP DEFINES ----------------------------- */
 
 #define SDK_DASHBOARD_URI "/dashboard.js"                /* Browser dashboard script route. */
 #define SDK_HTML_TYPE "text/html; charset=utf-8"         /* Embedded page media type. */
@@ -83,6 +95,7 @@
 #define SDK_CAPTURE_TYPE "application/octet-stream" /* Binary capture batch content type. */
 #define SDK_CURSOR_CAPACITY UINT32_C(11)            /* Max uint32 decimal width and terminator. */
 #define SDK_DECIMAL_BASE UINT32_C(10)               /* Cursor is an unsigned decimal integer. */
+#endif                                              /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 
 _Static_assert(sizeof(int) == SDK_ABI_BYTES, "The SDK callbacks require 32-bit native integers");
 _Static_assert(sizeof(size_t) == SDK_ABI_BYTES, "The SDK socket callback length must fit uint32_t");
@@ -91,13 +104,17 @@ _Static_assert(CHAR_BIT == SDK_BYTE_BITS, "The adapter requires eight-bit bytes"
 _Static_assert((ATOMIC_INT_LOCK_FREE == SDK_ATOMIC_ALWAYS) && (ATOMIC_LONG_LOCK_FREE == SDK_ATOMIC_ALWAYS),
                "Both native 32-bit integer atomic types must be lock-free");
 _Static_assert(_Alignof(onboard_atomic_t) >= SDK_ABI_BYTES, "Atomic coordination requires natural word alignment");
-_Static_assert(CONFIG_LWIP_MAX_SOCKETS >= (SDK_ONE + SDK_HTTP_INTERNAL_SOCKETS + ONBOARD_STREAM_SOCKETS),
-               "The HTTP server and capture stream require six sockets");
 _Static_assert(CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM == SDK_WIFI_RX_STATIC, "Wi-Fi static receive profile mismatch");
 _Static_assert(CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM == SDK_WIFI_RX_DYNAMIC, "Wi-Fi dynamic receive profile mismatch");
 _Static_assert(CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM == SDK_WIFI_TX_DYNAMIC, "Wi-Fi dynamic transmit profile mismatch");
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Check the optional HTTP server's configured limits. */
+_Static_assert(CONFIG_LWIP_MAX_SOCKETS >= (SDK_ONE + SDK_HTTP_INTERNAL_SOCKETS + ONBOARD_STREAM_SOCKETS),
+               "The HTTP server and capture stream require six sockets");
 _Static_assert(CONFIG_HTTPD_MAX_REQ_HDR_LEN == SDK_HTTP_HEADER_LIMIT, "HTTP header profile mismatch");
 _Static_assert(CONFIG_HTTPD_MAX_URI_LEN == SDK_HTTP_URI_LIMIT, "HTTP URI profile mismatch");
+#else                                               /* UDP-only builds own only the capture stream sockets. */
+_Static_assert(CONFIG_LWIP_MAX_SOCKETS >= ONBOARD_STREAM_SOCKETS, "The capture stream socket budget is too small");
+#endif                                              /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 #if !defined(CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_1) /* Protect acquisition from the Wi-Fi task affinity change. */
 #error "Wi-Fi task must be pinned to core one"
 #endif                                             /* !defined(CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_1) */
@@ -142,26 +159,28 @@ _Static_assert(sizeof(CONFIG_ONBOARD_WIFI_PASSWORD) <= SDK_PASSWORD_BYTES,
 /*                               PRIVATE TYPES                                */
 /******************************************************************************/
 
-/** \brief All network state; service owns lifecycle, HTTP owns buffer and session. */
+/** \brief Service lifecycle and optional HTTP-owned session storage. */
 typedef struct
 {
+    esp_netif_t* netif;                         /*!< Service-owned station or diagnostic SDK interface. */
+    esp_event_handler_instance_t wifi_event;    /*!< Registered station callback. */
+    esp_event_handler_instance_t ip_event;      /*!< Registered address callback. */
+    onboard_atomic_t mailbox;                   /*!< Event-loop latest-state atomic mailbox. */
+    uint64_t retry_us;                          /*!< Service-only next reconnect admission. */
+    int32_t last_error;                         /*!< First unrecovered lifecycle error. */
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY)   /* Optional HTTP server lifecycle and static response storage. */
     onboard_close_metrics_t close_metrics;      /*!< HTTP-written atomic successful-close observations. */
     onboard_value_t value;                      /*!< HTTP-only coherent projected copy. */
     onboard_http_metrics_t metrics;             /*!< HTTP-only SDK metrics. */
-    esp_netif_t* netif;                         /*!< Service-owned station or diagnostic SDK interface. */
     httpd_handle_t server;                      /*!< Service-owned SDK HTTP handle. */
-    esp_event_handler_instance_t wifi_event;    /*!< Registered station callback. */
-    esp_event_handler_instance_t ip_event;      /*!< Registered address callback. */
     onboard_atomic_t accepting;                 /*!< Service-to-HTTP admission flag. */
     onboard_atomic_t expiry_pending;            /*!< Single queued HTTP expiry job. */
-    onboard_atomic_t mailbox;                   /*!< Event-loop latest-state atomic mailbox. */
     int64_t session_deadline_us;                /*!< HTTP-only fixed session expiry. */
-    uint64_t retry_us;                          /*!< Service-only next reconnect admission. */
     int32_t session_fd;                         /*!< HTTP-only session descriptor. */
-    int32_t last_error;                         /*!< First unrecovered lifecycle error. */
     uint32_t expiry_queue_failures;             /*!< Service-only bounded observation. */
     uint32_t json_length;                       /*!< HTTP-only completed response width. */
     uint8_t json[ONBOARD_JSON_BYTES];           /*!< HTTP-only response body. */
+#endif                                          /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 #if defined(CONFIG_ONBOARD_WIFI_DIAGNOSTICS)    /* Passive bench measurements only. */
     uint64_t diagnostic_next_us;                /*!< Service-only next station observation. */
     onboard_atomic_t diagnostic_disconnects;    /*!< Disconnect event count from the event loop. */
@@ -188,19 +207,27 @@ typedef struct
 /******************************************************************************/
 
 static void prv_stop(void);
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* HTTP server callbacks. */
 static int32_t prv_http_stop(void);
 static esp_err_t prv_request(httpd_req_t* request);
 static esp_err_t prv_error(httpd_req_t* request, httpd_err_code_t error);
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 static void prv_event(void* parameter, esp_event_base_t base, int32_t id, void* data);
 
 /******************************************************************************/
 /*                             PRIVATE VARIABLES                              */
 /******************************************************************************/
 
-/** \brief Statically retained network context, never freed by SDK callbacks. */
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* The HTTP session starts without a socket. */
+/** \brief Statically retained network context and initial HTTP session state. */
 static network_t sdk = {.session_fd = SDK_INVALID_FD};
+#else  /* The UDP-only network lifecycle starts with the driver stopped. */
+/** \brief Statically retained UDP-only network context. */
+static network_t sdk = {.wifi_started = FALSE};
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 /** \brief Wi-Fi credentials staged only for the synchronous SDK configuration call. */
 static wifi_config_t wifi_settings = {.sta = {.ssid = {SDK_ZERO}, .password = {SDK_ZERO}}};
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Embedded HTTP response assets. */
 /** \brief Linker-defined flash page beginning; required SDK embed ABI. */
 extern const uint8_t page_start[] __asm__("_binary_index_html_start");
 /** \brief Linker-defined flash page end, including SDK text terminator. */
@@ -213,15 +240,17 @@ extern const uint8_t script_end[] __asm__("_binary_dashboard_js_end");
 extern const uint8_t gzip_start[] __asm__("_binary_dashboard_js_gz_start");
 /** \brief Linker-defined flash gzip script end, excluding any terminator. */
 extern const uint8_t gzip_end[] __asm__("_binary_dashboard_js_gz_end");
+_Static_assert(ONBOARD_CAPTURE_EXPORT_BYTES <= ONBOARD_JSON_BYTES, "Capture batches must fit the shared HTTP buffer");
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 
 _Static_assert(sizeof(sdk) + sizeof(wifi_settings) + ONBOARD_STREAM_STATIC_LIMIT <= ONBOARD_NET_OWN_LIMIT,
                "Added own static memory exceeds 4 KiB");
-_Static_assert(ONBOARD_CAPTURE_EXPORT_BYTES <= ONBOARD_JSON_BYTES, "Capture batches must fit the shared HTTP buffer");
 
 /******************************************************************************/
 /*                        PRIVATE FUNCTION DEFINITIONS                        */
 /******************************************************************************/
 
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Optional HTTP implementation. */
 /**
  * \brief           Restrict one native socket operation to the remaining session budget.
  * \param[in]       socket_fd: Active HTTP socket.
@@ -877,6 +906,8 @@ static int32_t prv_http_start(void)
     return ret;
 }
 
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
+
 /**
  * \brief Post only atomic normalized events from the SDK event-loop task.
  * \param[in] parameter: Unused callback argument.
@@ -935,11 +966,14 @@ static void prv_event(void* parameter, esp_event_base_t base, int32_t id, void* 
 static void prv_stop(void)
 {
     int32_t result = (int32_t)SDK_ZERO;
-    bool stopped = FALSE;
+    bool stopped = TRUE;
 
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Stop HTTP before releasing its borrowed SDK resources. */
     /* A failed or wedged HTTP stop preserves all borrowed storage and prevents unsafe teardown. */
     result = prv_http_stop();
     stopped = (result == (int32_t)SDK_ZERO);
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
+
     if (stopped == TRUE)
     {
         /* Unregister callbacks before stopping the driver or destroying its immutable mailbox binding. */
@@ -1122,7 +1156,10 @@ int32_t onboard_network_start(void)
     if (ret == 0)
     {
         sdk.reserved = TRUE;
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Prepare state shared only with the HTTP task. */
         atomic_init(&sdk.accepting, SDK_ZERO);
+        atomic_init(&sdk.expiry_pending, SDK_ZERO);
+#endif                                       /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 #if defined(CONFIG_ONBOARD_WIFI_DIAGNOSTICS) /* Passive bench measurements only. */
         atomic_init(&sdk.diagnostic_disconnects, SDK_ZERO);
         atomic_init(&sdk.diagnostic_reason, SDK_ZERO);
@@ -1130,7 +1167,6 @@ int32_t onboard_network_start(void)
 #if defined(CONFIG_ONBOARD_CAPTURE_TEST_OUTAGE) /* Dedicated bench verification build only. */
         atomic_init(&sdk.outage_armed, SDK_ZERO);
 #endif /* defined(CONFIG_ONBOARD_CAPTURE_TEST_OUTAGE) */
-        atomic_init(&sdk.expiry_pending, SDK_ZERO);
         atomic_init(&sdk.mailbox, SDK_ZERO);
     }
 
@@ -1349,14 +1385,17 @@ int32_t onboard_network_start(void)
     return ret;
 }
 
-/** \brief Consume a bounded mailbox and request one HTTP-owned idle deadline check. */
+/** \brief Advance network lifecycle, capture transport and any HTTP deadline check. */
 void onboard_network_tick(void)
 {
 #if !defined(CONFIG_ONBOARD_WIFI_DIRECT_AP) /* Only station operations use a reconnect clock. */
     uint64_t now_us = (uint64_t)esp_timer_get_time();
 #endif /* !defined(CONFIG_ONBOARD_WIFI_DIRECT_AP) */
     uint32_t events = atomic_exchange_explicit(&sdk.mailbox, SDK_ZERO, memory_order_acquire);
+#if !defined(CONFIG_ONBOARD_WIFI_DIRECT_AP) ||                                                                         \
+    !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Station or HTTP SDK status. */
     int32_t result = (int32_t)SDK_ZERO;
+#endif /* !defined(CONFIG_ONBOARD_WIFI_DIRECT_AP) || !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 
     /* Consume the latest ordered SDK link state; coalesced older events cannot hide a new IPv4 address. */
     if ((sdk.wifi_started == TRUE) && (sdk.failed == FALSE))
@@ -1365,12 +1404,14 @@ void onboard_network_tick(void)
         {
             sdk.online = FALSE;
             sdk.connecting = FALSE;
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Close the optional listener after link loss. */
             result = prv_http_stop();
             if (result != (int32_t)SDK_ZERO)
             {
                 sdk.failed = TRUE;
                 sdk.last_error = result;
             }
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
         }
         else if (events == NET_LINK_UP)
         {
@@ -1388,7 +1429,8 @@ void onboard_network_tick(void)
             result = esp_wifi_connect();
             sdk.connecting = (result == (int32_t)SDK_ZERO) ? TRUE : FALSE;
         }
-#endif /* !defined(CONFIG_ONBOARD_WIFI_DIRECT_AP) */
+#endif                                        /* !defined(CONFIG_ONBOARD_WIFI_DIRECT_AP) */
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Maintain the optional HTTP server. */
         /* Server creation failures fail closed rather than recreate SDK objects in a loop. */
         if ((sdk.online == TRUE) && (sdk.server == NULL) && (sdk.failed == FALSE))
         {
@@ -1400,9 +1442,10 @@ void onboard_network_tick(void)
             }
         }
         prv_pump_expiry();
+#endif                                /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 #if defined(CONFIG_ONBOARD_TCP_TRACE) /* Drain trace records outside the driver and lwIP. */
         onboard_tcp_trace_drain();
-#endif /* defined(CONFIG_ONBOARD_TCP_TRACE) */
+#endif                                       /* defined(CONFIG_ONBOARD_TCP_TRACE) */
 #if defined(CONFIG_ONBOARD_WIFI_DIAGNOSTICS) /* Passive bench measurements only. */
         prv_station_diagnostics(now_us);
 #endif /* defined(CONFIG_ONBOARD_WIFI_DIAGNOSTICS) */
@@ -1412,12 +1455,22 @@ void onboard_network_tick(void)
 }
 
 /**
- * \brief Read HTTP-owned close observations into the existing service record metrics.
+ * \brief Report HTTP close observations or zero when HTTP is disabled.
  * \param[out] metrics: Service-owned metrics; only the appended close fields are changed.
  */
 void onboard_network_metrics(onboard_metrics_t* metrics)
 {
+#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Read optional HTTP observations. */
     /* The service receives independent atomic integers, never socket or HTTP context access. */
     onboard_close_read(&sdk.close_metrics, metrics);
+#else  /* Keep the established UART resource record schema. */
+    /* A profile without the HTTP task has no close observations. */
+    if (metrics != NULL)
+    {
+        metrics->close_last_us = SDK_ZERO;
+        metrics->close_maximum_us = SDK_ZERO;
+        metrics->close_errors = SDK_ZERO;
+    }
+#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 }
 

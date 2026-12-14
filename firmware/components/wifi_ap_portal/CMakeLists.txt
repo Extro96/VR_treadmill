@@ -1,6 +1,7 @@
+# Cœur indépendant du hub + adaptateur vers les interfaces de feature/hub-base.
 idf_component_register(
-    SRCS "wifi_ap_portal.c" "captive_dns.c" "portal_http.c"
-    INCLUDE_DIRS "include"
+    SRCS "wifi_ap_portal.c" "captive_dns.c" "portal_http.c" "hub_adapter.c"
+    INCLUDE_DIRS "include" "../hub_core/include" "../hub_features/include"
     PRIV_REQUIRES esp_wifi esp_netif esp_event esp_http_server nvs_flash lwip freertos log
 )
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Werror)

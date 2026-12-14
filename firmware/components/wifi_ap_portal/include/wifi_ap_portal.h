@@ -49,3 +49,6 @@ esp_err_t captive_dns_start(void);
 void captive_dns_stop(void);
 esp_err_t portal_http_register(httpd_handle_t server);
 void portal_http_set_captive(bool active);
+bool portal_http_is_probe(const char *uri);
+/* Abonne le WPS à l'appui court du bouton (bus d'événements hub). */
+void wifi_ap_portal_hub_bind(void);

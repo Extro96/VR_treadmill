@@ -14,6 +14,16 @@ static const char *const k_probe_uris[] = {
 
 void portal_http_set_captive(bool active) { s_captive = active; }
 
+bool portal_http_is_probe(const char *uri)
+{
+    for (size_t i = 0; i < sizeof(k_probe_uris) / sizeof(k_probe_uris[0]); ++i) {
+        if (strcmp(uri, k_probe_uris[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static esp_err_t redirect(httpd_req_t *req)
 {
     if (!s_captive) {

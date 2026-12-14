@@ -37,37 +37,51 @@ size_t ud01_encode(uint64_t session, const ud01_row_t *row, uint8_t *out, size_t
     return UD01_DATAGRAM_BYTES;
 }
 
-void ud01_slot_publish(ud01_slot_t *slot, const ud01_row_t *row)
+void ud01_ring_publish(ud01_ring_t *ring, const ud01_row_t *row)
 {
-    unsigned v;
-    if (slot == NULL || row == NULL) {
+    ud01_entry_t *e;
+    if (ring == NULL || row == NULL || row->sequence == 0u) {
         return;
     }
-    v = atomic_load_explicit(&slot->version, memory_order_relaxed);
-    atomic_store_explicit(&slot->version, v + 1u, memory_order_relaxed);
+    e = &ring->entries[row->sequence % UD01_RING_ROWS];
+    atomic_store_explicit(&e->sequence, 0u, memory_order_relaxed);
     atomic_thread_fence(memory_order_release);
-    slot->row = *row;
-    atomic_store_explicit(&slot->version, v + 2u, memory_order_release);
+    e->row = *row;
+    atomic_store_explicit(&e->sequence, row->sequence, memory_order_release);
+    atomic_store_explicit(&ring->newest, row->sequence, memory_order_release);
 }
 
-bool ud01_slot_latest(ud01_slot_t *slot, uint32_t after, ud01_row_t *out)
+bool ud01_ring_next(ud01_ring_t *ring, uint32_t after, ud01_row_t *out)
 {
-    unsigned before;
-    unsigned again;
-    ud01_row_t copy;
-    if (slot == NULL || out == NULL) {
+    uint32_t newest;
+    uint32_t want;
+    if (ring == NULL || out == NULL) {
         return false;
     }
-    before = atomic_load_explicit(&slot->version, memory_order_acquire);
-    if ((before & 1u) != 0u) {
+    newest = atomic_load_explicit(&ring->newest, memory_order_acquire);
+    if (newest == 0u || newest == after) {
         return false;
     }
-    copy = slot->row;
-    atomic_thread_fence(memory_order_acquire);
-    again = atomic_load_explicit(&slot->version, memory_order_relaxed);
-    if (again != before || copy.sequence == 0u || copy.sequence <= after) {
-        return false;
+    want = after + 1u;
+    /* Older rows are already overwritten: start at the oldest one still held. */
+    if ((uint32_t)(newest - want) >= UD01_RING_ROWS) {
+        want = newest - UD01_RING_ROWS + 1u;
     }
-    *out = copy;
-    return true;
+    for (; (uint32_t)(newest - want) < UD01_RING_ROWS; ++want) {
+        ud01_entry_t *e = &ring->entries[want % UD01_RING_ROWS];
+        ud01_row_t copy;
+        if (atomic_load_explicit(&e->sequence, memory_order_acquire) != want) {
+            continue; /* lapped while we looked: the next one is newer */
+        }
+        copy = e->row;
+        atomic_thread_fence(memory_order_acquire);
+        if (atomic_load_explicit(&e->sequence, memory_order_relaxed) == want) {
+            *out = copy;
+            return true;
+        }
+        if (want == newest) {
+            break;
+        }
+    }
+    return false;
 }

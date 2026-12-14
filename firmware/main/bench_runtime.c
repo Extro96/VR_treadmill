@@ -508,13 +508,13 @@ static void prv_service_task(void* context)
             if (now_us >= RUNTIME_EMPTY)
             {
                 bench_app_service_heartbeat(app, (uint64_t)now_us);
+#if defined(CONFIG_BENCH_HUB) /* UD01, TC01, LED and button before the console, which can block on the UART. */
+                hub_app_step(app, (uint64_t)now_us);
+#endif /* defined(CONFIG_BENCH_HUB) */
                 (void)bench_console_report(app, (uint64_t)now_us);
 #if defined(CONFIG_BENCH_NETWORK) /* Consume bounded network work without touching acquisition-owned state. */
                 bench_network_sdk_step((uint64_t)now_us);
 #endif /* defined(CONFIG_BENCH_NETWORK) */
-#if defined(CONFIG_BENCH_HUB) /* TC01 poll, LED and button on the existing service owner. */
-                hub_app_step(app, (uint64_t)now_us);
-#endif /* defined(CONFIG_BENCH_HUB) */
             }
         }
     }

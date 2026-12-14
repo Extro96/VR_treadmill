@@ -19,6 +19,9 @@ static uint64_t s_lease_until_us;
 static uint32_t s_cursor;
 static struct sockaddr_in s_peer;
 static uint8_t s_frame[UD01_DATAGRAM_BYTES];
+static udp_stream_stats_t s_stats;
+
+#define UDP_MAX_ROWS_PER_POLL 16u /* one ring: catch up after a late iteration */
 
 static int prv_open(void)
 {
@@ -74,9 +77,10 @@ static void prv_receive(uint64_t now_us)
     }
 }
 
-void udp_stream_poll(uint64_t now_us, ud01_slot_t *slot)
+void udp_stream_poll(uint64_t now_us, ud01_ring_t *ring)
 {
     ud01_row_t row;
+    unsigned n;
     if (s_session == 0u) {
         return;
     }
@@ -90,13 +94,38 @@ void udp_stream_poll(uint64_t now_us, ud01_slot_t *slot)
         }
     }
     prv_receive(now_us);
-    if (s_lease_until_us == 0u || !ud01_slot_latest(slot, s_cursor, &row)) {
+    if (s_lease_until_us == 0u) {
         return;
     }
-    /* Advance before sending so congestion never resends a stale row. */
-    s_cursor = row.sequence;
-    if (ud01_encode(s_session, &row, s_frame, sizeof(s_frame)) == UD01_DATAGRAM_BYTES) {
-        (void)sendto(s_fd, s_frame, sizeof(s_frame), MSG_DONTWAIT, (struct sockaddr *)&s_peer, sizeof(s_peer));
+    /* A new lease starts at the newest row: no backlog replay for a new receiver. */
+    if (s_cursor == 0u) {
+        s_cursor = atomic_load_explicit(&ring->newest, memory_order_acquire);
+        if (s_cursor != 0u) {
+            s_cursor -= 1u;
+        }
+    }
+    /* Every row not sent yet, oldest first, nonblocking. */
+    for (n = 0u; n < UDP_MAX_ROWS_PER_POLL && ud01_ring_next(ring, s_cursor, &row); ++n) {
+        if (row.sequence - s_cursor > 1u) {
+            s_stats.skipped += row.sequence - s_cursor - 1u;
+        }
+        /* Advance before sending so congestion never resends a stale row. */
+        s_cursor = row.sequence;
+        if (ud01_encode(s_session, &row, s_frame, sizeof(s_frame)) == UD01_DATAGRAM_BYTES) {
+            if (sendto(s_fd, s_frame, sizeof(s_frame), MSG_DONTWAIT, (struct sockaddr *)&s_peer, sizeof(s_peer)) ==
+                (int)sizeof(s_frame)) {
+                s_stats.sent++;
+            } else {
+                s_stats.send_failures++;
+            }
+        }
+    }
+}
+
+void udp_stream_stats(udp_stream_stats_t *out)
+{
+    if (out != NULL) {
+        *out = s_stats; /* service-task counters, read for display only */
     }
 }
 

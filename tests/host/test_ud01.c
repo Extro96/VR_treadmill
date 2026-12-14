@@ -23,7 +23,7 @@ int main(void)
         .duration_us = 456u, .raw_status = 0x00200FFFu, .native_error = -1, .admission_error = -7, .skipped = 2u,
     };
     uint8_t out[UD01_DATAGRAM_BYTES + 4];
-    ud01_slot_t slot = {0};
+    static ud01_ring_t ring;
     ud01_row_t got;
 
     CHECK(ud01_encode(0x0102030405060708ull, &row, out, sizeof(out)) == UD01_DATAGRAM_BYTES);
@@ -33,14 +33,23 @@ int main(void)
     row.raw_status = 0xFF000001u; /* reserved byte never leaks */
     CHECK(ud01_encode(1u, &row, out, sizeof(out)) == UD01_DATAGRAM_BYTES && out[16 + 23] == 0u);
 
-    CHECK(!ud01_slot_latest(&slot, 0u, &got)); /* empty */
-    row.sequence = 5u;
-    ud01_slot_publish(&slot, &row);
-    CHECK(ud01_slot_latest(&slot, 0u, &got) && got.sequence == 5u);
-    CHECK(!ud01_slot_latest(&slot, 5u, &got)); /* already sent */
-    row.sequence = 6u;
-    ud01_slot_publish(&slot, &row);
-    CHECK(ud01_slot_latest(&slot, 5u, &got) && got.sequence == 6u);
+    CHECK(!ud01_ring_next(&ring, 0u, &got)); /* empty */
+    for (uint32_t q = 1u; q <= 3u; ++q) {
+        row.sequence = q;
+        ud01_ring_publish(&ring, &row);
+    }
+    /* Every unsent row comes out, oldest first. */
+    CHECK(ud01_ring_next(&ring, 0u, &got) && got.sequence == 1u);
+    CHECK(ud01_ring_next(&ring, 1u, &got) && got.sequence == 2u);
+    CHECK(ud01_ring_next(&ring, 2u, &got) && got.sequence == 3u);
+    CHECK(!ud01_ring_next(&ring, 3u, &got));
+    /* A late reader lapped by the writer restarts at the oldest row still held. */
+    for (uint32_t q = 4u; q <= 3u + 2u * UD01_RING_ROWS; ++q) {
+        row.sequence = q;
+        ud01_ring_publish(&ring, &row);
+    }
+    CHECK(ud01_ring_next(&ring, 3u, &got) && got.sequence == 3u + UD01_RING_ROWS + 1u);
+    CHECK(ud01_ring_next(&ring, 3u + 2u * UD01_RING_ROWS - 1u, &got) && got.sequence == 3u + 2u * UD01_RING_ROWS);
 
     if (failures == 0) {
         puts("ud01: OK");

@@ -43,7 +43,7 @@ static uint64_t restart_at_us;
 static bool started;
 static uint64_t session;      /* UD01 session, new at each boot. */
 static uint32_t ud01_sequence; /* Acquisition task only. */
-static ud01_slot_t ud01_slot;  /* Acquisition -> service, lock-free. */
+static ud01_ring_t ud01_ring;  /* Acquisition -> service, lock-free. */
 
 /* Live rotation for /api/live: written by the service task, read by httpd. */
 typedef struct
@@ -118,6 +118,7 @@ static void prv_update_live(bench_app_t* app)
 static int prv_live_json(char* buf, unsigned len)
 {
     hub_live_t v;
+    udp_stream_stats_t u;
     int n;
     taskENTER_CRITICAL(&live_lock);
     v = live;
@@ -126,16 +127,18 @@ static int prv_live_json(char* buf, unsigned len)
     {
         return -1;
     }
+    udp_stream_stats(&u);
     n = snprintf(buf, len,
                  "{\"schema\":\"live/1\",\"state\":\"%s\",\"seq\":%" PRIu32 ",\"age_ms\":%s%" PRIu32 ","
                  "\"angle_mdeg\":%" PRIu32 ",\"angle_valid\":%s,\"speed_mdeg_s\":%" PRId32 ",\"speed_valid\":%s,"
                  "\"turns_milli\":%" PRId64 ",\"raw\":%u,\"status\":%u,\"agc\":%u,\"magnitude\":%u,"
-                 "\"bus_error\":%" PRIu32 ",\"missed\":%" PRIu32 ",\"publish_drop\":%" PRIu32 "}",
+                 "\"bus_error\":%" PRIu32 ",\"missed\":%" PRIu32 ",\"publish_drop\":%" PRIu32 ","
+                 "\"ud01_sent\":%" PRIu32 ",\"ud01_skipped\":%" PRIu32 ",\"ud01_send_fail\":%" PRIu32 "}",
                  hub_state_name(hub_state_get()), v.sequence, v.sample_age_present ? "" : "-",
                  v.sample_age_present ? (v.sample_age_us / 1000U) : 1U, v.angle_mdeg, v.angle_valid ? "true" : "false",
                  v.speed_mdeg_per_second, v.speed_valid ? "true" : "false", v.turns_milli, (unsigned)v.raw_angle,
                  (unsigned)v.status, (unsigned)v.agc, (unsigned)v.magnitude, v.bus_error, v.missed_deadline,
-                 v.publish_drop);
+                 v.publish_drop, u.sent, u.skipped, u.send_failures);
     return ((n < 0) || ((unsigned)n >= len)) ? -1 : n;
 }
 
@@ -278,7 +281,7 @@ void hub_app_step(bench_app_t* app, uint64_t now_us)
     }
 
     /* UD01 to the US01 subscriber, then TC01 restricted to that subscriber. */
-    udp_stream_poll(now_us, &ud01_slot);
+    udp_stream_poll(now_us, &ud01_ring);
     inputs.station_up = (hub_state_flags() & HUB_FLAG_STA_CONNECTED) != 0U;
     inputs.subscribed = udp_stream_subscriber(&inputs.subscriber_ipv4);
     inputs.session = session;
@@ -320,7 +323,7 @@ void hub_app_on_slot(const sensor_sample_t* sample, const sensor_port_attempt_t*
     row.native_error = attempt->transfer.native_error;
     row.admission_error = raw_error;
     row.skipped = skipped;
-    ud01_slot_publish(&ud01_slot, &row);
+    ud01_ring_publish(&ud01_ring, &row);
 }
 
 void hub_app_on_diagnostic(const sensor_sample_t* sample, const sensor_diagnostic_t* diagnostic)

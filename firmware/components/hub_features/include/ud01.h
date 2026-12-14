@@ -38,20 +38,39 @@ typedef struct {
 /* Returns UD01_DATAGRAM_BYTES, or 0 on bad arguments / zero session or sequence. */
 size_t ud01_encode(uint64_t session, const ud01_row_t *row, uint8_t *out, size_t capacity);
 
-/* Single-writer, single-reader latest row (seqlock): the acquisition task
- * publishes, the service task copies the newest row without blocking. */
-typedef struct {
-    atomic_uint version; /* odd while writing */
-    ud01_row_t row;
-} ud01_slot_t;
+/* Single-writer, single-reader ring of the last rows: the acquisition task
+ * publishes every slot, the service task sends every row it has not sent
+ * yet. A late service (serial console, HTTP) no longer loses rows as long
+ * as it catches up within UD01_RING_ROWS periods (160 ms at 100 Hz). Each
+ * entry is a seqlock keyed by the row sequence, so a lapped entry is
+ * detected and counted instead of being sent torn. */
+#define UD01_RING_ROWS 16u
 
-void ud01_slot_publish(ud01_slot_t *slot, const ud01_row_t *row);
-/* Copies the newest row if its sequence is > after; false if none or torn. */
-bool ud01_slot_latest(ud01_slot_t *slot, uint32_t after, ud01_row_t *out);
+typedef struct {
+    atomic_uint sequence; /* 0 while written, row.sequence once complete */
+    ud01_row_t row;
+} ud01_entry_t;
+
+typedef struct {
+    ud01_entry_t entries[UD01_RING_ROWS];
+    atomic_uint newest; /* last complete sequence, 0 before the first row */
+} ud01_ring_t;
+
+void ud01_ring_publish(ud01_ring_t *ring, const ud01_row_t *row);
+/* Copies the oldest complete row with sequence > after. false when none. */
+bool ud01_ring_next(ud01_ring_t *ring, uint32_t after, ud01_row_t *out);
+
+/* Sender counters for GET /api/live. */
+typedef struct {
+    uint32_t sent;          /* datagrams accepted by sendto */
+    uint32_t skipped;       /* sequences never sent while subscribed (ring lapped) */
+    uint32_t send_failures; /* sendto errors (no buffer, ...) */
+} udp_stream_stats_t;
 
 /* Target service (udp_stream.c), polled from the service task. */
 int udp_stream_start(uint64_t session);
-void udp_stream_poll(uint64_t now_us, ud01_slot_t *slot);
+void udp_stream_poll(uint64_t now_us, ud01_ring_t *ring);
+void udp_stream_stats(udp_stream_stats_t *out);
 void udp_stream_stop(void);
 /* Current US01 subscriber (network order) for the TC01 channel. */
 bool udp_stream_subscriber(uint32_t *ipv4);

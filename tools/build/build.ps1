@@ -81,7 +81,8 @@ if ($target -eq "firmware")
             # Network work stays on core 0, away from the I2C owner on core 1.
             $required += @("CONFIG_BENCH_HUB=y", "CONFIG_LWIP_MAX_SOCKETS=10",
                 "CONFIG_ESP_WIFI_SOFTAP_SUPPORT=y", "CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y",
-                "CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y")
+                "CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y",
+                "CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024", "CONFIG_HTTPD_MAX_URI_LEN=128")
             if ($config -contains "CONFIG_ESP_WIFI_NVS_ENABLED=y")
             {
                 throw "sdkconfig enables Wi-Fi NVS storage; the hub stores credentials itself. Use a fresh -BuildDirectory."

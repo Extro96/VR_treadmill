@@ -120,9 +120,16 @@ static void prv_update_live(bench_app_t* app)
     next.speed_valid = live_copy.rotation.speed_valid;
     next.speed_mdeg_per_second = live_copy.rotation.speed_mdeg_per_second;
     next.raw_angle = live_copy.sample.raw_angle;
-    next.status = live_copy.diagnostic.status;
-    next.agc = live_copy.diagnostic.automatic_gain;
-    next.magnitude = live_copy.diagnostic.magnitude;
+    /* STATUS, AGC and MAGNITUDE are not read in every cycle: keep the last valid values. */
+    if (live_copy.diagnostic.status_present)
+    {
+        next.status = live_copy.diagnostic.status;
+    }
+    if (live_copy.diagnostic.quality_present)
+    {
+        next.agc = live_copy.diagnostic.automatic_gain;
+        next.magnitude = live_copy.diagnostic.magnitude;
+    }
     next.bus_error = live_copy.counters.bus_error;
     next.missed_deadline = live_copy.counters.missed_deadline;
     next.publish_drop = live_copy.counters.publish_drop;

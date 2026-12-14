@@ -14,7 +14,7 @@ links: []
 normative: true
 phase: hub_configuration
 ref: ''
-reviewed: xNMbqDqrauy469dFd8t9kfizAfu76bJ-fR-dPpUCpiw=
+reviewed: null
 source: |
   U08 ; U10 ; U12 (3,3 V conservé) ; D-25 ; docs/conception-detaillee/hub-configuration.md §7
 status: impose

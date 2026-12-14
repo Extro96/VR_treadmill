@@ -8,7 +8,7 @@ links: []
 normative: true
 policy: U07_application_statique_SDK_encadre
 ref: ''
-reviewed: HtyeCZ0YG_RNVfc9P8l2Ab_FydgWUtkILROg_QrvBD0=
+reviewed: null
 source: |
   U03; U02 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
    ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json

@@ -14,7 +14,7 @@ links: []
 normative: false
 phase: hub_configuration
 ref: ''
-reviewed: 7ycC1SHiabsQ-ojTCsbMDgfhH9zbvvLqYgZq89vg4rM=
+reviewed: null
 source: |
   REQ029 (option non retenue, non liée) ; demande d’Extro du 14 décembre 2026, puis refus le même jour : « trop coûteux pour le moment » ; docs/conception-detaillee/hub-configuration.md §4 ; prototype f3f7195, annulé par son revert sur feature/hub-integration
 status: option_non_retenue

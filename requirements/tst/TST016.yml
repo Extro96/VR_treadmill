@@ -9,7 +9,7 @@ links:
 normative: true
 policy: U07_application_statique_SDK_encadre
 ref: ''
-reviewed: rl1JyfpGcjZj7nptUb2gRiRtrUE1awA6bbn3CLh8oV0=
+reviewed: null
 source: |
   docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
    ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json

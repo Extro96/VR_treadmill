@@ -8,7 +8,7 @@ links:
 - SWR026: 2r7xfgTpseH8UYv_tclqs1wlZ5t_Asy-LtRxhdbrvUk=
 normative: true
 ref: ''
-reviewed: i6pN729Fj9uyWLhM3RW6tUArmGsnr4Kn5Vviak3L9ag=
+reviewed: null
 source: |
   docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
 status: specifie_non_execute

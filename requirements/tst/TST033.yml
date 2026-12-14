@@ -16,7 +16,7 @@ links:
 normative: true
 phase: hub_configuration
 ref: ''
-reviewed: 3yOqIDac3WmEhiPiqhBgM5zAPfYGJanKCmbP94AeL3c=
+reviewed: null
 source: |
   docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
 status: specifie_non_execute

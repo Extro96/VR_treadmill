@@ -14,7 +14,7 @@ links: []
 normative: true
 phase: hub_configuration
 ref: ''
-reviewed: 8qh7imaMwvSzjeInp7ffyIQxkEr69aDcQA5pXlDBqKQ=
+reviewed: null
 source: |
   U10 ; docs/conception-detaillee/hub-configuration.md §8
 status: impose

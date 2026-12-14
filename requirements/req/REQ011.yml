@@ -7,7 +7,7 @@ level: '1.10'
 links: []
 normative: true
 ref: ''
-reviewed: P8xqV1HA8pMdGTEspDkudzmJ0598j-H0MACkGQlYV0I=
+reviewed: null
 source: |
   Dérivation architecte de REQ003, REQ004 et REQ007 ; docs/sources/historique.md ; docs/sources/instructions-complementaires.md
 status: derive_propose

@@ -16,7 +16,7 @@ links:
 normative: true
 phase: hub_configuration
 ref: ''
-reviewed: F_54AlFuna-yRLQT1xzPU3bSz97iCkjEUI6p8xwPgBw=
+reviewed: null
 source: |
   U08 à U12 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09 ; D-25
 status: solution_validee_utilisateur

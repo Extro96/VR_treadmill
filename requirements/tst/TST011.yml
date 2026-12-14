@@ -8,7 +8,7 @@ links:
 - SWR015: U_CO7TnOahXMtEqg3OwHm8VBElxJ1ReolvOVoi8TUpE=
 normative: true
 ref: ''
-reviewed: G5-l142rz7-8gdSy0XuXYm86EBn3_ZCbBTWnGFyyxkQ=
+reviewed: null
 source: |
   docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
 status: specifie_non_execute

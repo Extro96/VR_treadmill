@@ -8,7 +8,7 @@ links:
 - SWR003: Q4-HfZpUoAXsIixxWL85U9I2Vho9-GJWgFhVq_RqqzE=
 normative: true
 ref: ''
-reviewed: tXl7tfXtpGk5kpb10yrz3AKwx0VgzirNot2PzYdUiJM=
+reviewed: null
 source: |
   docs/cahier-des-charges.md ; docs/specifications-logicielles.md ; méthode spécifiée pour futur POC
 status: specifie_non_execute

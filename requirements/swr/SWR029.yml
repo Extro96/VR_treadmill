@@ -17,7 +17,7 @@ links:
 normative: true
 phase: banc_capteur
 ref: ''
-reviewed: -umjHgkHnzc3DSlf8qYHtbYSHfVYK9gsjkn4rci_jUM=
+reviewed: null
 source: docs/conception-detaillee/firmware-capteur.md
 status: solution_proposee_sous_contraintes_utilisateur
 text: |

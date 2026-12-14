@@ -14,7 +14,7 @@ links: []
 normative: true
 phase: hub_configuration
 ref: ''
-reviewed: uOPLNO3h1evDgzD9iU62AmGWaF871eEPwLkG1WnS-Ys=
+reviewed: null
 source: |
   U09 ; U10 ; U12 (Bluetooth abandonné) ; D-25 ; docs/conception-detaillee/hub-configuration.md §4
 status: impose

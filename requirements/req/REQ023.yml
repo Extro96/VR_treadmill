@@ -14,7 +14,7 @@ links: []
 normative: true
 phase: banc_capteur
 ref: ''
-reviewed: kAF4bDlwHCMPTWQw8w4s9MA22UN2br9DjidS4vEzeb0=
+reviewed: null
 source: |
   U05 ; docs/sources/instructions-complementaires.md ; docs/conception-detaillee/index.md
 status: derive_propose

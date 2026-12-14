@@ -17,5 +17,6 @@ Base commune du hub de configuration (REQ024-029, SWR038-053, D-24/D-25).
    l'ajouter aux tests hôtes (`tests/host/CMakeLists.txt`, cible `hub_core`).
 3. Ne pas modifier les en-têtes `hub_core` sans le signaler : ajouter un événement
    ou un flag en fin d'énumération uniquement.
-4. Les composants hub ne sont pas encore dans `COMPONENTS` de `firmware/CMakeLists.txt` :
-   le profil firmware du hub les ajoutera.
+4. Build firmware : `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;profiles/hub_real.defaults" build`
+   (ou `hub_simulated.defaults`). `CONFIG_BENCH_HUB` enregistre les composants hub ;
+   la colle est dans `firmware/main/hub_app.c`.

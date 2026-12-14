@@ -1,4 +1,4 @@
-/* Host test for the hub form parser: gcc -I<hub> test_hub_form.c onboard_hub_form.c */
+/* Host test for the hub form parser (registered in tests/host/CMakeLists.txt as hub_http_form). */
 #include "hub_http_form.h"
 #include <assert.h>
 #include <stdio.h>

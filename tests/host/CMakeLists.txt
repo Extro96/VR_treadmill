@@ -148,3 +148,8 @@ target_link_libraries(status_indicator PUBLIC hub_core)
 add_executable(status_indicator_component test_status_indicator.c)
 target_link_libraries(status_indicator_component PRIVATE status_indicator)
 add_test(NAME status_indicator_component COMMAND status_indicator_component)
+
+add_executable(hub_http_form "${CMAKE_CURRENT_SOURCE_DIR}/../hub/test_hub_form.c"
+    "${BENCH_COMPONENTS_DIR}/hub_features/src/hub_http_form.c")
+target_link_libraries(hub_http_form PRIVATE hub_core)
+add_test(NAME hub_http_form COMMAND hub_http_form)

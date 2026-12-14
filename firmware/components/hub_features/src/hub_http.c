@@ -37,6 +37,8 @@ extern const uint8_t hub_html_gz_start[] asm("_binary_hub_html_gz_start");
 extern const uint8_t hub_html_gz_end[] asm("_binary_hub_html_gz_end");
 extern const uint8_t hub_js_gz_start[] asm("_binary_hub_js_gz_start");
 extern const uint8_t hub_js_gz_end[] asm("_binary_hub_js_gz_end");
+extern const uint8_t qr_js_gz_start[] asm("_binary_qr_js_gz_start");
+extern const uint8_t qr_js_gz_end[] asm("_binary_qr_js_gz_end");
 
 static httpd_handle_t s_server;
 static SemaphoreHandle_t s_lock;   /*!< Guards s_body, s_json and s_settings. */
@@ -66,6 +68,16 @@ static esp_err_t prv_page(httpd_req_t* req)
 static esp_err_t prv_script(httpd_req_t* req)
 {
     return prv_static(req, hub_js_gz_start, hub_js_gz_end, "application/javascript");
+}
+
+/* QR decoder (~46 KB gzip), fetched only when the user scans a code: cacheable. */
+static esp_err_t prv_qr_script(httpd_req_t* req)
+{
+    (void)httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");
+    (void)httpd_resp_set_hdr(req, "Connection", "close");
+    (void)httpd_resp_set_type(req, "application/javascript");
+    (void)httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    return httpd_resp_send(req, (const char*)qr_js_gz_start, (ssize_t)(qr_js_gz_end - qr_js_gz_start));
 }
 
 static esp_err_t prv_json(httpd_req_t* req, const char* status, const char* body)
@@ -322,6 +334,7 @@ int hub_http_start(void)
     static const httpd_uri_t routes[] = {
         {.uri = "/", .method = HTTP_GET, .handler = prv_page},
         {.uri = "/hub.js", .method = HTTP_GET, .handler = prv_script},
+        {.uri = "/qr.js", .method = HTTP_GET, .handler = prv_qr_script},
         {.uri = "/api/profile", .method = HTTP_GET, .handler = prv_profile_get},
         {.uri = "/api/profile", .method = HTTP_POST, .handler = prv_profile_post},
         {.uri = "/api/wifi", .method = HTTP_GET, .handler = prv_wifi_get},

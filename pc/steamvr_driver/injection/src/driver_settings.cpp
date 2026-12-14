@@ -164,6 +164,43 @@ DriverSettings load_settings(SettingsSource& source, SettingsDiagnostics& diagno
     (void)source.get_bool(keys::kForceTouch, force_touch);
     inj.force_touch = force_touch;
 
+    // Sprint (simulated click of the target stick).
+    SprintConfig& sprint = s.sprint;
+    (void)source.get_bool(keys::kSprintEnabled, sprint.enabled);
+    double threshold = 0.0;
+    (void)source.get_double(keys::kSprintThreshold, threshold);
+    if (std::isfinite(threshold) && threshold > 0.0) {
+        sprint.threshold_deg_per_s = threshold;
+    } else if (sprint.enabled) {
+        diagnostics.add("sprint_threshold_deg_per_s non configure : sprint desactive");
+    }
+    double hysteresis = 0.0;
+    if (source.get_double(keys::kSprintHysteresis, hysteresis)) {
+        if (std::isfinite(hysteresis) && hysteresis >= 0.0) {
+            sprint.hysteresis_deg_per_s = hysteresis;
+        } else {
+            diagnostics.add("sprint_hysteresis_deg_per_s invalide : 10 % du seuil");
+        }
+    }
+    char mode[16] = {};
+    if (source.get_string(keys::kSprintMode, mode, sizeof(mode))) {
+        mode[sizeof(mode) - 1] = '\0';
+        if (std::strcmp(mode, "hold") == 0) {
+            sprint.mode = SprintMode::Hold;
+        } else if (std::strcmp(mode, "pulse") != 0) {
+            diagnostics.add("sprint_mode doit valoir pulse ou hold : impulsion");
+        }
+    }
+    std::int32_t pulse_ms = 100;
+    if (source.get_int(keys::kSprintPulseMs, pulse_ms)) {
+        if (pulse_ms >= 20 && pulse_ms <= 1000) {
+            sprint.pulse_us = static_cast<std::uint64_t>(pulse_ms) * 1000u;
+        } else {
+            diagnostics.add("sprint_pulse_ms hors [20, 1000] : 100 ms");
+        }
+    }
+    inj.track_click = sprint.enabled && sprint.threshold_deg_per_s > 0.0;
+
     // Cadence and debug.
     std::int32_t hz = static_cast<std::int32_t>(kDefaultRepublishHz);
     if (source.get_int(keys::kRepublishHz, hz)) {

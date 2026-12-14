@@ -7,7 +7,8 @@
 //   * UpdateScalarComponent of ANY driver is forwarded; for a target stick axis the value is
 //     replaced by clamp(physical + injection, -1, 1), injection being computed at that instant;
 //   * UpdateBooleanComponent likewise; for a target stick touch the value is replaced by
-//     physical OR (injection != 0) when force_touch is set.
+//     physical OR (injection != 0) when force_touch is set, and for a target stick click by
+//     physical OR sprint press when the sprint is enabled.
 // tick() is called by the driver's republish thread at its own cadence (republish_hz).
 //
 // Reentrance: a runtime adapter of an older interface version may forward to another patched
@@ -36,6 +37,8 @@ namespace treadmill_driver {
 // Injection (stick units) to apply right now. Must be cheap, non-blocking beyond a bounded
 // mutex, callable from any thread, and return 0 whenever a stop is requested.
 using InjectionSource = double (*)(void* context) noexcept;
+// Sprint press to OR into the target stick's click. Cheap, any thread, false on stop.
+using ClickSource = bool (*)(void* context) noexcept;
 // Lock-free stop flag (Pipeline::stop_requested), read again right before forwarding.
 using StopFlag = bool (*)(void* context) noexcept;
 // Role of a property container (Prop_ControllerRoleHint_Int32). Called outside every lock.
@@ -48,6 +51,8 @@ struct InputHookCallbacks {
     void* injection_context = nullptr;
     StopFlag stop = nullptr;
     void* stop_context = nullptr;
+    ClickSource click = nullptr;
+    void* click_context = nullptr;
     RoleResolver role = nullptr;
     void* role_context = nullptr;
     LogSink log = nullptr;

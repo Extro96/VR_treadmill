@@ -66,7 +66,13 @@ struct InjectorConfig {
     // Off by default: on the Steam Frame the injected axis works in game without touch
     // (14 December 2026); the controller test UI only displays it with touch.
     bool force_touch = false;
+    // Track the stick's click boolean ("<stick>/click") of the target hand, so that the sprint
+    // press (SprintController) can be ORed into it. Set when sprint is enabled.
+    bool track_click = false;
 };
+
+// "/input/thumbstick/y" + "click" -> "/input/thumbstick/click".
+bool sibling_path_for(const char* axis_path, const char* leaf, char* out, std::size_t size) noexcept;
 
 // "/input/thumbstick/y" -> "/input/thumbstick/touch". False if the path has no parent segment
 // or the result does not fit.
@@ -136,10 +142,12 @@ public:
     float on_physical_update(std::uint64_t handle, float value, double injection) noexcept;
     // UpdateBooleanComponent observed (hook): combine_touch(physical, injection) for a touch
     // target, the untouched value otherwise.
-    bool on_physical_update_bool(std::uint64_t handle, bool value, double injection) noexcept;
+    // click_press: sprint press to OR into a click target (false when no sprint).
+    bool on_physical_update_bool(std::uint64_t handle, bool value, double injection,
+                                 bool click_press = false) noexcept;
 
     // Own cadence. Fills batch with the targets to republish through the original function.
-    void tick(double injection, RepublishBatch& batch) noexcept;
+    void tick(double injection, RepublishBatch& batch, bool click_press = false) noexcept;
 
     // Driver shutdown: commands that put the bare physical value back on every target that
     // may still carry an injected sum.
@@ -156,7 +164,8 @@ private:
         std::uint64_t container = 0;
         HandRole role = HandRole::Invalid;
         bool used = false;
-        bool boolean = false;     // touch component (physical/last_sent hold 0 or 1)
+        bool boolean = false;     // touch or click component (physical/last_sent hold 0 or 1)
+        bool click = false;       // boolean: click (sprint) rather than touch
         bool candidate = false;   // name matches an axis path (or a touch path)
         bool role_known = false;
         bool has_physical = false;
@@ -169,13 +178,15 @@ private:
     bool target(const Component& c) const noexcept;
     Component* find(std::uint64_t handle) noexcept;
     const Component* find(std::uint64_t handle) const noexcept;
-    bool name_matches(const char* name, bool boolean) const noexcept;
-    float output(const Component& c, double injection) const noexcept;
+    bool name_matches(const char* name, bool boolean, bool& click) const noexcept;
+    float output(const Component& c, double injection, bool click_press) const noexcept;
     float bare(const Component& c) const noexcept;
 
     InjectorConfig config_{};
     std::array<std::array<char, kAxisPathBytes>, kMaxAxisPaths> touch_paths_{};
     std::size_t touch_path_count = 0;
+    std::array<std::array<char, kAxisPathBytes>, kMaxAxisPaths> click_paths_{};
+    std::size_t click_path_count = 0;
     std::array<Component, kMaxComponents> components_{};
     InjectorStats stats_{};
 };

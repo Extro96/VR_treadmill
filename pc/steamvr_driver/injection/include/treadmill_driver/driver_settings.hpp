@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "treadmill_driver/sprint.hpp"
 #include "treadmill_driver/stick_injector.hpp"
 
 namespace treadmill_driver {
@@ -30,6 +31,11 @@ constexpr const char* kTargetHand = "target_hand";               // "left" or "r
 constexpr const char* kAxisPaths = "stick_axis_paths";           // comma separated
 constexpr const char* kRepublishHz = "republish_hz";
 constexpr const char* kForceTouch = "force_thumbstick_touch";    // touch = true while injecting
+constexpr const char* kSprintEnabled = "sprint_enabled";
+constexpr const char* kSprintThreshold = "sprint_threshold_deg_per_s";   // 0 = disabled
+constexpr const char* kSprintHysteresis = "sprint_hysteresis_deg_per_s"; // 0 = 10 % of threshold
+constexpr const char* kSprintMode = "sprint_mode";                       // "pulse" or "hold"
+constexpr const char* kSprintPulseMs = "sprint_pulse_ms";
 constexpr const char* kDebugDevice = "debug_treadmill_device";
 constexpr const char* kLogComponents = "log_scalar_components";
 } // namespace keys
@@ -58,6 +64,7 @@ struct DriverSettings {
     std::uint16_t local_port = 0;
     double roller_diameter_mm = 0.0;
     InjectorConfig injector{};
+    SprintConfig sprint{};
     std::uint32_t republish_hz = kDefaultRepublishHz;
     bool debug_device = false;
     bool log_components = true;

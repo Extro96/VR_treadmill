@@ -14,7 +14,7 @@ Driver OpenVR qui ajoute la vitesse du tapis au stick gauche de la manette réel
 | `src/platform_thread.hpp` | Threads OS et minuterie haute résolution, sans allocation de notre part |
 | `package/00treadmill/` | Manifeste, réglages par défaut, profil d’entrée du périphérique de débogage |
 | `third_party/openvr/` | `openvr_driver.h` épinglé, v2.18.4, voir `PINNED.md` |
-| `tests/` | Quatre suites CTest hors SteamVR |
+| `tests/` | Cinq suites CTest hors SteamVR |
 
 ## Fonctionnement
 
@@ -23,6 +23,14 @@ Driver OpenVR qui ajoute la vitesse du tapis au stick gauche de la manette réel
 **Cibles.** Seuls les composants dont le nom correspond à un axe visé, ou à son touch, sont suivis ; les autres composants de tous les drivers ne peuvent donc pas remplir la table de 64 entrées. Un composant est ciblé si son nom figure dans `stick_axis_paths` et si son conteneur a le rôle `Prop_ControllerRoleHint_Int32` de `target_hand`. Les rôles sont lus hors verrou : toutes les 100 ms tant qu’ils sont inconnus, puis chaque seconde pour suivre un échange de mains.
 
 **Touch du stick.** Essai du 14 décembre 2026 avec le Steam Frame : l’axe injecté n’apparaît dans « Test du contrôleur » que si le pouce est détecté. Avec `force_thumbstick_touch`, le booléen `<stick>/touch` de la main cible vaut donc `physique OU (injection ≠ 0)`. Son chemin est déduit de chaque axe visé, par exemple `/input/thumbstick/y` donne `/input/thumbstick/touch`. Il est republié à la même cadence que l’axe, revient à sa valeur physique dès l’arrêt et bénéficie de la même fenêtre de neutralisation. En jeu, l’injection fonctionne pourtant sans touch (essai d’Extro du même jour) : le réglage est donc **faux par défaut**. Dans Boneworks, le touch change la pose de la main.
+
+**Sprint automatique.** Option désactivée par défaut, demandée par Extro le 14 décembre 2026. Au-delà d’un seuil de vitesse de roue vers l’avant, le driver simule le clic du stick visé (`<stick>/click`, déduit des axes comme le touch). L’appui se combine en OU avec ton clic physique. Il retombe sous `seuil − hystérésis`, l’hystérésis valant 10 % du seuil par défaut. Deux modes :
+- `pulse`, par défaut : un seul clic de `sprint_pulse_ms` à chaque franchissement, pour un jeu qui bascule le sprint au clic ;
+- `hold` : appui maintenu tant que la vitesse reste au-dessus du seuil.
+
+Aucune source fiable ne dit si Bonelab bascule le sprint au clic ou exige un maintien. Des joueurs de Boneworks décrivent un clic qui suffit sur les manettes Touch, ainsi qu’une double poussée du stick. Le mode reste donc réglable, et c’est l’essai en jeu qui tranchera.
+
+Le sprint n’agit que si l’injection est non nulle. Il est évalué par le thread de republication et publié avec un horodatage : sans évaluation depuis 50 ms, l’appui tombe. Le clic revient à sa valeur physique dès l’arrêt, la perte de lien ou le déchargement, avec la même fenêtre de neutralisation que l’axe. Aucun seuil n’est fourni : à 0, le sprint reste inactif.
 
 **Calcul.** La valeur transmise vaut `clamp(physique + injection, -1, 1)`. L’injection se calcule à chaque appel : `sens × vitesse angulaire D-21 / stick_full_scale_deg_per_s`, bornée par `max_injection`. La valeur physique du joueur est toujours conservée.
 
@@ -56,6 +64,11 @@ Ils se trouvent dans la section `driver_00treadmill` de `steamvr.vrsettings`. Le
 | `target_hand` | `"left"` | `left` ou `right`. Toute autre valeur désactive l’injection |
 | `stick_axis_paths` | `/input/joystick/y,/input/thumbstick/y` | Axes visés, quatre au plus. Les chemins réels des manettes Steam Frame sont inconnus, voir ci-dessous |
 | `republish_hz` | `250` | Cadence propre, dans [50, 1000] |
+| `sprint_enabled` | `false` | Sprint automatique par clic simulé du stick visé |
+| `sprint_threshold_deg_per_s` | `0.0` | Vitesse de roue vers l’avant qui déclenche le sprint. **0 : inactif.** Aucune valeur n’est fournie |
+| `sprint_hysteresis_deg_per_s` | `0.0` | Retombée sous `seuil − hystérésis`. 0 : 10 % du seuil |
+| `sprint_mode` | `"pulse"` | `pulse` (un clic par franchissement) ou `hold` (maintien) |
+| `sprint_pulse_ms` | `100` | Durée du clic en mode `pulse`, dans [20, 1000] |
 | `force_thumbstick_touch` | `false` | Touch du stick forcé à vrai pendant l’injection, OU avec la valeur physique |
 | `debug_treadmill_device` | `false` | Ajoute un périphérique `TrackedControllerRole_Treadmill` qui publie l’injection seule |
 | `log_scalar_components` | `true` | Journalise chaque composant scalaire ou booléen créé par n’importe quel driver |
@@ -73,7 +86,7 @@ cmake --build work/build-pc
 ctest --test-dir work/build-pc --output-on-failure
 ```
 
-Neuf suites passent : cinq pour le cœur, et `test_stick_injector`, `test_driver_settings`, `test_vtable_patch`, `test_input_hook` pour le driver. Le dossier prêt à enregistrer est créé dans `work/build-pc/steamvr_driver/00treadmill/`.
+Dix suites passent : cinq pour le cœur, et `test_stick_injector`, `test_driver_settings`, `test_vtable_patch`, `test_sprint`, `test_input_hook` pour le driver. Le dossier prêt à enregistrer est créé dans `work/build-pc/steamvr_driver/00treadmill/`.
 
 Pour la DLL Windows, utiliser MSVC x64. Vérifié le 14 décembre 2026 sur le poste d’Extro : MSVC 19.44, Release, `/W4 /WX`, neuf tests sur neuf ; la DLL ne dépend que de `KERNEL32` et `WS2_32`.
 

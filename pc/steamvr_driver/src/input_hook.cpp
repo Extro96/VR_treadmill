@@ -81,6 +81,13 @@ double current_injection() noexcept {
     return g_callbacks.injection(g_callbacks.injection_context);
 }
 
+bool current_click() noexcept {
+    if (g_callbacks.click == nullptr) {
+        return false;
+    }
+    return g_callbacks.click(g_callbacks.click_context);
+}
+
 void log_line(const char* line) noexcept {
     if (g_callbacks.log != nullptr) {
         g_callbacks.log(g_callbacks.log_context, line);
@@ -135,14 +142,15 @@ vr::EVRInputError hooked_update_boolean(vr::IVRDriverInput* self, vr::VRInputCom
     }
     DepthGuard depth;
     const double injection = current_injection();
+    const bool click = current_click();
     bool forwarded = value;
     bool target = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        forwarded = g_injector.on_physical_update_bool(component, value, injection);
+        forwarded = g_injector.on_physical_update_bool(component, value, injection, click);
         target = g_injector.is_target(component);
     }
-    // Same stop re-check as the axis: during a stop, touch is the player's own value.
+    // Same stop re-check as the axis: during a stop, touch and click are the player's own.
     if (target && stop_now()) {
         forwarded = value;
     }
@@ -344,10 +352,11 @@ void input_hook_tick() noexcept {
 
     // 2. Republish at our own cadence.
     const double injection = current_injection();
+    const bool click = current_click();
     RepublishBatch batch{};
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        g_injector.tick(injection, batch);
+        g_injector.tick(injection, batch, click);
     }
     republish(batch);
 }

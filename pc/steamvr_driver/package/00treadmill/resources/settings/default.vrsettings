@@ -16,6 +16,13 @@
 		"republish_hz": 250,
 		"force_thumbstick_touch": false,
 
+		"sprint_enabled": false,
+		"sprint_threshold_deg_per_s": 0.0,
+		"sprint_hysteresis_deg_per_s": 0.0,
+		"sprint_mode": "pulse",
+		"sprint_pulse_ms": 100,
+
+
 		"debug_treadmill_device": false,
 		"log_scalar_components": true
 	}

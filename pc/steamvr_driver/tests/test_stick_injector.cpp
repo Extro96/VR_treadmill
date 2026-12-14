@@ -378,6 +378,52 @@ void test_touch_stop_returns_physical() {
     CHECK(t != nullptr && t->boolean && t->value == 0.0f);
 }
 
+void test_click_ors_sprint_press() {
+    InjectorConfig c = base_config();
+    c.track_click = true;
+    StickInjector inj;
+    inj.configure(c);
+    populate(inj);
+    inj.on_component_created(kOwner, kLeft, "/input/joystick/click", 20, true);
+    inj.on_component_created(kOwner, kLeft, "/input/joystick/touch", 21, true); // touch not forced
+    inj.on_component_created(kOwner, kRight, "/input/joystick/click", 22, true);
+    inj.set_container_role(kLeft, HandRole::LeftHand);
+    inj.set_container_role(kRight, HandRole::RightHand);
+    CHECK(inj.is_target(20));
+    CHECK(!inj.is_target(21));
+    CHECK(!inj.is_target(22));
+    RepublishBatch b{};
+    // Press only while injecting.
+    CHECK(inj.on_physical_update_bool(20, false, 0.5, true) == true);
+    CHECK(inj.on_physical_update_bool(20, false, 0.0, true) == false);
+    CHECK(inj.on_physical_update_bool(20, false, 0.5, false) == false);
+    CHECK(inj.on_physical_update_bool(20, true, 0.0, false) == true); // the player's own click
+    inj.on_physical_update_bool(20, false, 0.0, false);
+    inj.tick(0.5, b, true);
+    const RepublishCommand* k = find_command(b, 20);
+    CHECK(k != nullptr && k->boolean && k->value == 1.0f && k->physical == 0.0f);
+    inj.tick(0.5, b, false); // press released (pulse end, hysteresis)
+    CHECK(find_command(b, 20)->value == 0.0f);
+    // Stop: injection 0, press false -> physical for the settle window.
+    inj.tick(0.5, b, true);
+    inj.tick(0.0, b, false);
+    CHECK(find_command(b, 20)->value == 0.0f);
+    // Late forced write after the stop: rewritten at the next tick.
+    CHECK(inj.on_physical_update_bool(20, false, 0.5, true) == true);
+    inj.tick(0.0, b, false);
+    CHECK(find_command(b, 20)->value == 0.0f);
+    inj.neutral(b);
+    CHECK(find_command(b, 20) != nullptr && find_command(b, 20)->value == 0.0f);
+
+    InjectorConfig off = base_config(); // track_click false by default
+    StickInjector none;
+    none.configure(off);
+    none.on_component_created(kOwner, kLeft, "/input/joystick/click", 20, true);
+    none.set_container_role(kLeft, HandRole::LeftHand);
+    CHECK(!none.is_target(20));
+    CHECK(none.on_physical_update_bool(20, false, 0.5, true) == false);
+}
+
 void test_table_full_is_counted() {
     StickInjector inj;
     inj.configure(base_config());
@@ -449,6 +495,7 @@ int main() {
     RUN(test_touch_targets);
     RUN(test_touch_forced_while_injecting_then_physical);
     RUN(test_touch_stop_returns_physical);
+    RUN(test_click_ors_sprint_press);
     RUN(test_table_full_is_counted);
     RUN(test_other_components_never_fill_the_table);
     RUN(test_axis_path_limits);

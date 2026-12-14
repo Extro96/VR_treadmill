@@ -9,6 +9,7 @@ add_library(treadmill_injection STATIC
     injection/src/stick_injector.cpp
     injection/src/driver_settings.cpp
     injection/src/vtable_patch.cpp
+    injection/src/sprint.cpp
 )
 target_include_directories(treadmill_injection PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/injection/include")
 target_link_libraries(treadmill_injection PUBLIC treadmill_core)

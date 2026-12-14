@@ -323,6 +323,67 @@ void test_touch_forced_and_stop() {
     CHECK_EQ(input_hook_stats().republish_errors, 0);
 }
 
+// Sprint click of the target stick: ORed with the press, physical as soon as a stop is set.
+std::atomic<bool> g_press{false};
+bool press_source(void*) noexcept {
+    return !g_machine.stop_requested() && g_press.load();
+}
+
+void test_sprint_click_and_stop() {
+    g_machine.set_stop(g_now, false);
+    InputHookCallbacks callbacks{};
+    callbacks.injection = &injection_source;
+    callbacks.stop = &stop_flag;
+    callbacks.click = &press_source;
+    callbacks.role = &role_of;
+    InjectorConfig config = g_config;
+    config.track_click = true;
+    CHECK(input_hook_configure(config, callbacks));
+    FakeDriverInput runtime;
+    vr::IVRDriverInput* interfaces[1] = {&runtime};
+    CHECK_EQ(input_hook_install(interfaces, 1), 1);
+    vr::IVRDriverInput* controller = &runtime;
+    vr::VRInputComponentHandle_t y = 0, click = 0, touch = 0;
+    CHECK(controller->CreateScalarComponent(kLeft, "/input/joystick/y", &y, vr::VRScalarType_Absolute,
+                                            vr::VRScalarUnits_NormalizedTwoSided) == vr::VRInputError_None);
+    CHECK(controller->CreateBooleanComponent(kLeft, "/input/joystick/click", &click) == vr::VRInputError_None);
+    CHECK(controller->CreateBooleanComponent(kLeft, "/input/joystick/touch", &touch) == vr::VRInputError_None);
+    drive_active();
+    g_press = true;
+    input_hook_tick();
+    CHECK(runtime.last_bool_component == click);
+    CHECK_EQ(runtime.last_bool, 1);
+    controller->UpdateBooleanComponent(touch, false, 0.0); // touch not forced (default)
+    CHECK_EQ(runtime.last_bool, 0);
+    controller->UpdateBooleanComponent(click, false, 0.0);
+    CHECK_EQ(runtime.last_bool, 1);
+    // Stop: the next controller update and the next tick carry the physical click.
+    g_machine.set_stop(g_now, true);
+    controller->UpdateBooleanComponent(click, false, 0.0);
+    CHECK_EQ(runtime.last_bool, 0);
+    runtime.last_bool = -1;
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 0);
+    controller->UpdateBooleanComponent(click, true, 0.0); // the player's own click passes
+    CHECK_EQ(runtime.last_bool, 1);
+    controller->UpdateBooleanComponent(click, false, 0.0);
+    g_machine.set_stop(g_now, false);
+    // Press released (pulse over): physical at the next tick.
+    drive_active();
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 1);
+    g_press = false;
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 0);
+    // Unload while pressed: physical click restored.
+    g_press = true;
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 1);
+    CHECK(input_hook_uninstall(100000u));
+    CHECK_EQ(runtime.last_bool, 0);
+    g_press = false;
+}
+
 // Reinstall after uninstall (driver re-initialised), nested adapter calls, and the stop re-read
 // just before forwarding when the injection was computed before the stop.
 void test_reinstall_nested_and_late_stop() {
@@ -370,5 +431,6 @@ int main() {
     RUN(test_end_to_end);
     RUN(test_reinstall_nested_and_late_stop);
     RUN(test_touch_forced_and_stop);
+    RUN(test_sprint_click_and_stop);
     return test::finish("test_input_hook");
 }

@@ -20,6 +20,7 @@
 #include "treadmill/pipeline.hpp"
 #include "treadmill/udp_receiver.hpp"
 #include "treadmill_driver/driver_settings.hpp"
+#include "treadmill_driver/sprint.hpp"
 #include "treadmill_driver/stick_injector.hpp"
 #include "input_hook.hpp"
 #include "openvr_driver_include.hpp"
@@ -113,6 +114,13 @@ std::atomic<bool> g_running{false};
 PlatformThread g_receiver_thread;
 PlatformThread g_republish_thread;
 
+// Sprint: evaluated by the republish thread only; published for the hooks with a timestamp, so
+// that a stalled republish thread can never leave the click pressed (50 ms freshness).
+SprintController g_sprint;
+std::atomic<bool> g_sprint_press{false};
+std::atomic<std::uint64_t> g_sprint_stamp_us{0};
+constexpr std::uint64_t kSprintFreshUs = 50000;
+
 // Injection right now, for the hooks and the republish thread. Stop is read first, lock-free.
 double injection_now(void*) noexcept {
     if (g_pipeline.stop_requested()) {
@@ -129,6 +137,34 @@ double injection_now(void*) noexcept {
 
 bool stop_flag(void*) noexcept {
     return g_pipeline.stop_requested();
+}
+
+bool click_now(void*) noexcept {
+    if (g_pipeline.stop_requested()) {
+        return false;
+    }
+    const std::uint64_t stamp = g_sprint_stamp_us.load(std::memory_order_acquire);
+    const std::uint64_t now = treadmill::monotonic_now_us();
+    if (stamp == 0 || now < stamp || now - stamp > kSprintFreshUs) {
+        return false;
+    }
+    return g_sprint_press.load(std::memory_order_acquire) && !g_pipeline.stop_requested();
+}
+
+// Republish thread: sprint state from the D-21 output, only while the injection is non-zero.
+void update_sprint() noexcept {
+    const std::uint64_t now = treadmill::monotonic_now_us();
+    const bool stop = g_pipeline.stop_requested();
+    std::int32_t speed = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_pipeline_mutex);
+        speed = g_pipeline.output(now).angular_mdeg_per_s;
+    }
+    const double forward = (g_settings.injector.direction < 0 ? -1.0 : 1.0) * static_cast<double>(speed) / 1000.0;
+    const bool injecting = injection_from_output(g_settings.injector, stop, speed) != 0.0;
+    const bool press = g_sprint.update(now, stop || !injecting, forward);
+    g_sprint_press.store(press, std::memory_order_release);
+    g_sprint_stamp_us.store(now, std::memory_order_release);
 }
 
 HandRole resolve_role(void*, vr::PropertyContainerHandle_t container) noexcept {
@@ -289,6 +325,9 @@ void republish_main(void*) noexcept {
     std::uint64_t next = treadmill::monotonic_now_us();
     std::uint64_t next_status = next + 10000000u;
     while (g_running.load(std::memory_order_acquire)) {
+        if (g_settings.injector.track_click) {
+            update_sprint();
+        }
         input_hook_tick();
         if (g_settings.debug_device) {
             g_debug_device.publish(injection_now(nullptr));
@@ -321,6 +360,14 @@ public:
             driver_log(diagnostics.messages[i]);
         }
 
+        g_sprint.configure(g_settings.sprint);
+        if (g_settings.injector.track_click) {
+            char sprint_line[160];
+            std::snprintf(sprint_line, sizeof(sprint_line), "sprint : seuil %.1f deg/s, mode %s",
+                          g_settings.sprint.threshold_deg_per_s, to_string(g_settings.sprint.mode));
+            driver_log(sprint_line);
+        }
+
         treadmill::PipelineConfig pipeline_config{};
         pipeline_config.roller_diameter_mm = g_settings.roller_diameter_mm;
         if (!g_pipeline.init(pipeline_config)) {
@@ -331,6 +378,7 @@ public:
         InputHookCallbacks callbacks{};
         callbacks.injection = &injection_now;
         callbacks.stop = &stop_flag;
+        callbacks.click = &click_now;
         callbacks.role = &resolve_role;
         callbacks.log = &hook_log_sink;
         callbacks.log_components = g_settings.log_components;

@@ -97,6 +97,10 @@ void test_empty_settings_are_inert() {
     CHECK(std::strcmp(s.injector.axis_paths[1].data(), "/input/thumbstick/y") == 0);
     CHECK_EQ(s.republish_hz, kDefaultRepublishHz);
     CHECK(!s.injector.force_touch); // default: touch not forced
+    CHECK(!s.sprint.enabled);
+    CHECK(s.sprint.threshold_deg_per_s == 0.0);
+    CHECK(!s.injector.track_click);
+    CHECK(s.sprint.mode == SprintMode::Pulse);
     CHECK(s.roller_diameter_mm == 0.0);
     CHECK(has(diag, "esp32_host vide"));
     CHECK(injection_from_output(s.injector, false, 500000) == 0.0);
@@ -180,6 +184,39 @@ void test_bad_direction_disables_injection() {
     CHECK(has(diag, "direction"));
 }
 
+void test_sprint_settings() {
+    FakeSource src;
+    src.boolean(keys::kSprintEnabled, true);
+    src.dbl(keys::kSprintThreshold, 200.0);
+    src.dbl(keys::kSprintHysteresis, 30.0);
+    src.str(keys::kSprintMode, "hold");
+    src.integer(keys::kSprintPulseMs, 150);
+    SettingsDiagnostics diag;
+    DriverSettings s = load_settings(src, diag);
+    CHECK_EQ(diag.count, 1); // only "esp32_host vide"
+    CHECK(s.sprint.enabled);
+    CHECK(s.sprint.threshold_deg_per_s == 200.0);
+    CHECK(s.sprint.hysteresis_deg_per_s == 30.0);
+    CHECK(s.sprint.mode == SprintMode::Hold);
+    CHECK_EQ(s.sprint.pulse_us, 150000);
+    CHECK(s.injector.track_click);
+
+    FakeSource bad;
+    bad.boolean(keys::kSprintEnabled, true); // no threshold
+    bad.str(keys::kSprintMode, "toggle");
+    bad.integer(keys::kSprintPulseMs, 5);
+    bad.dbl(keys::kSprintHysteresis, -1.0);
+    SettingsDiagnostics d2;
+    s = load_settings(bad, d2);
+    CHECK(!s.injector.track_click);
+    CHECK(s.sprint.mode == SprintMode::Pulse);
+    CHECK_EQ(s.sprint.pulse_us, 100000);
+    CHECK(has(d2, "sprint_threshold_deg_per_s non configure"));
+    CHECK(has(d2, "sprint_mode"));
+    CHECK(has(d2, "sprint_pulse_ms"));
+    CHECK(has(d2, "sprint_hysteresis"));
+}
+
 void test_axis_path_list_parsing() {
     InjectorConfig c{};
     CHECK(parse_axis_paths("/a/y,,/b/y,", c));
@@ -198,6 +235,7 @@ int main() {
     RUN(test_enabled_without_gain_reports_and_stays_zero);
     RUN(test_invalid_values_fall_back_to_safe);
     RUN(test_bad_direction_disables_injection);
+    RUN(test_sprint_settings);
     RUN(test_axis_path_list_parsing);
     return test::finish("test_driver_settings");
 }

@@ -110,6 +110,19 @@ foreach(test_kind IN ITEMS component independent)
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
 
+set(MAGNET_CHECK_DIR "${BENCH_COMPONENTS_DIR}/magnet_check")
+add_library(magnet_check STATIC "${MAGNET_CHECK_DIR}/magnet_check.c")
+target_include_directories(magnet_check PUBLIC "${MAGNET_CHECK_DIR}/include")
+add_executable(magnet_check_host test_magnet_check.c)
+target_link_libraries(magnet_check_host PRIVATE magnet_check m)
+add_test(NAME magnet_check_host COMMAND magnet_check_host)
+
+add_library(hub_magnet_test STATIC "${BENCH_COMPONENTS_DIR}/hub_features/magnet_test.c")
+target_include_directories(hub_magnet_test PUBLIC "${BENCH_COMPONENTS_DIR}/hub_features/include")
+target_link_libraries(hub_magnet_test PUBLIC magnet_check hub_core)
+add_executable(hub_magnet_test_host test_hub_magnet_test.c)
+target_link_libraries(hub_magnet_test_host PRIVATE hub_magnet_test)
+add_test(NAME hub_magnet_test_host COMMAND hub_magnet_test_host)
 set(HUB_CORE_DIR "${BENCH_COMPONENTS_DIR}/hub_core")
 add_library(hub_core STATIC
     "${HUB_CORE_DIR}/hub_profile.c"

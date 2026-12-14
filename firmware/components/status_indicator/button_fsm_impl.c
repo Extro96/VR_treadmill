@@ -1,5 +1,5 @@
 /* Implémente l'interface button.h de hub-base au-dessus de si_button.
- * Anti-rebond : 50 ms (§8), identique à BUTTON_DEBOUNCE_MS.
+ * Anti-rebond : 50 ms (§8), identique à BUTTON_DEBOUNCE_MS. */
 #include "button.h"
 #include "status_indicator.h"
 

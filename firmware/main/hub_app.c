@@ -10,6 +10,7 @@
 #include "config_tcp.h"
 #include "config_tcp_server.h"
 #include "esp_event.h"
+#include "esp_random.h"
 #include "esp_netif.h"
 #include "esp_system.h"
 #include "hub_event.h"
@@ -20,6 +21,7 @@
 #include "status_indicator.h"
 #include "status_indicator_hub.h"
 #include "status_indicator_hw.h"
+#include "ud01.h"
 #include "wifi_ap_portal.h"
 #include "wifi_prov.h"
 
@@ -34,6 +36,9 @@ static uint64_t next_led_us;
 static uint64_t next_button_us;
 static uint64_t restart_at_us;
 static bool started;
+static uint64_t session;      /* UD01 session, new at each boot. */
+static uint32_t ud01_sequence; /* Acquisition task only. */
+static ud01_slot_t ud01_slot;  /* Acquisition -> service, lock-free. */
 
 static void prv_on_long_hold(uint64_t now_us)
 {
@@ -124,6 +129,11 @@ int32_t hub_app_start(void)
         ret = -1;
     }
     memset(&settings.wifi, 0, sizeof(settings.wifi)); /* The portal keeps its own copy. */
+    do
+    {
+        session = ((uint64_t)esp_random() << 32) | (uint64_t)esp_random();
+    } while (session == 0U);
+    (void)udp_stream_start(session);
     if (config_tcp_start() != 0)
     {
         ret = -1;
@@ -147,10 +157,11 @@ void hub_app_step(uint64_t now_us)
         prv_step_button(now_us);
     }
 
-    /* TODO(UD01/US01): the firmware does not stream UD01 nor track US01 yet,
-     * so no subscriber exists and TC01 stays closed (doc section 6). */
+    /* UD01 to the US01 subscriber, then TC01 restricted to that subscriber. */
+    udp_stream_poll(now_us, &ud01_slot);
     inputs.station_up = (hub_state_flags() & HUB_FLAG_STA_CONNECTED) != 0U;
-    inputs.subscribed = false;
+    inputs.subscribed = udp_stream_subscriber(&inputs.subscriber_ipv4);
+    inputs.session = session;
     config_tcp_poll(&inputs);
 
     if (now_us >= next_led_us)
@@ -164,6 +175,32 @@ void hub_app_step(uint64_t now_us)
     {
         esp_restart();
     }
+}
+
+void hub_app_on_slot(const sensor_sample_t* sample, const sensor_port_attempt_t* attempt, int32_t raw_error,
+                     uint8_t status, uint64_t scheduled_us, uint32_t skipped)
+{
+    ud01_row_t row = {0};
+    uint64_t start_us;
+
+    if ((sample == NULL) || (attempt == NULL))
+    {
+        return;
+    }
+    ud01_sequence = (ud01_sequence == UINT32_MAX) ? 1U : (ud01_sequence + 1U);
+    row.sequence = ud01_sequence;
+    row.scheduled_us = scheduled_us;
+    row.duration_us = attempt->duration_present ? attempt->duration_us : 0U;
+    if (attempt->end_present && (attempt->end_us >= ((uint64_t)row.duration_us + scheduled_us)))
+    {
+        start_us = attempt->end_us - row.duration_us;
+        row.start_delay_us = ((start_us - scheduled_us) <= UINT32_MAX) ? (uint32_t)(start_us - scheduled_us) : UINT32_MAX;
+    }
+    row.raw_status = (uint32_t)(sample->valid ? sample->raw_angle : 0U) | ((uint32_t)status << 16);
+    row.native_error = attempt->transfer.native_error;
+    row.admission_error = raw_error;
+    row.skipped = skipped;
+    ud01_slot_publish(&ud01_slot, &row);
 }
 
 void hub_app_on_diagnostic(const sensor_sample_t* sample, const sensor_diagnostic_t* diagnostic)

@@ -7,6 +7,8 @@ idf_component_register(
          "src/hub_http_form.c"
          "src/config_tcp.c"
          "src/config_tcp_proto.c"
+         "src/ud01.c"
+         "src/udp_stream.c"
     INCLUDE_DIRS "include"
     REQUIRES hub_core magnet_check
     PRIV_REQUIRES esp_http_server esp_wifi esp_timer esp_system freertos lwip

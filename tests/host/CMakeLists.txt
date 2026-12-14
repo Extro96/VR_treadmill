@@ -153,3 +153,7 @@ add_executable(hub_http_form "${CMAKE_CURRENT_SOURCE_DIR}/../hub/test_hub_form.c
     "${BENCH_COMPONENTS_DIR}/hub_features/src/hub_http_form.c")
 target_link_libraries(hub_http_form PRIVATE hub_core)
 add_test(NAME hub_http_form COMMAND hub_http_form)
+
+add_executable(hub_ud01 test_ud01.c "${BENCH_COMPONENTS_DIR}/hub_features/src/ud01.c")
+target_include_directories(hub_ud01 PRIVATE "${BENCH_COMPONENTS_DIR}/hub_features/include")
+add_test(NAME hub_ud01 COMMAND hub_ud01)

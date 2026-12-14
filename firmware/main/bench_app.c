@@ -297,7 +297,10 @@ static int32_t prv_run_slot(bench_app_t* app, uint64_t now_us)
     {
         prv_read_sample(app, now_us);
         prv_read_diagnostic(app);
-#if defined(CONFIG_BENCH_HUB) /* Magnet test reuses this cycle's registers: no extra I2C. */
+#if defined(CONFIG_BENCH_HUB) /* UD01 row and magnet test reuse this cycle's reads: no extra I2C. */
+        hub_app_on_slot(&work->sample, &work->raw_attempt, work->raw_error, app->sensor.diagnostic.status,
+                        app->next_sample_us - app->config->sample_period_us,
+                        (skipped <= UINT32_MAX) ? (uint32_t)skipped : UINT32_MAX);
         hub_app_on_diagnostic(&work->sample, &work->diagnostic);
 #endif /* defined(CONFIG_BENCH_HUB) */
         ret = sensor_port_now_us(&app->port, &completed_us);

@@ -22,7 +22,7 @@
 #include "treadmill_driver/driver_settings.hpp"
 #include "treadmill_driver/stick_injector.hpp"
 #include "input_hook.hpp"
-#include "openvr_driver.h"
+#include "openvr_driver_include.hpp"
 #include "platform_thread.hpp"
 
 #if defined(_WIN32)

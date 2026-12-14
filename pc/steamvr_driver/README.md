@@ -72,7 +72,9 @@ ctest --test-dir work/build-pc --output-on-failure
 
 Neuf suites passent : cinq pour le cœur, et `test_stick_injector`, `test_driver_settings`, `test_vtable_patch`, `test_input_hook` pour le driver. Le dossier prêt à enregistrer est créé dans `work/build-pc/steamvr_driver/00treadmill/`.
 
-Pour la DLL Windows, utiliser MSVC x64. Les commandes sont dans le fil du projet et dans la section suivante.
+Pour la DLL Windows, utiliser MSVC x64. Vérifié le 14 décembre 2026 sur le poste d’Extro : MSVC 19.44, Release, `/W4 /WX`, neuf tests sur neuf ; la DLL ne dépend que de `KERNEL32` et `WS2_32`.
+
+**Avertissements d’OpenVR.** `openvr_driver.h` n’est inclus que par `src/openvr_driver_include.hpp`, qui coupe ses avertissements (`#pragma warning(push, 0)` sous MSVC). La dépendance `SYSTEM` de CMake ne suffit pas : sous MSVC, elle ne devient `/external:I` qu’à partir de CMake 3.22, et avec CMake 3.19 les avertissements de l’en-tête faisaient échouer `/WX`. Ne pas inclure `openvr_driver.h` directement. Les commandes sont dans le fil du projet et dans la section suivante.
 
 ## Mise en service sous Windows (à faire)
 

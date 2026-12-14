@@ -26,7 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "openvr_driver.h"
+#include "openvr_driver_include.hpp"
 #include "treadmill_driver/stick_injector.hpp"
 
 namespace treadmill_driver {

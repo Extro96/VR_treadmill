@@ -58,7 +58,7 @@ typedef struct {
     uint8_t agc;
     uint16_t magnitude;  /* 0..4095 */
     bool magnet_detected; /* bit MD du registre STATUS */
-} magnet_sample_t;
+} magnet_check_sample_t;
 
 typedef struct {
     magnet_check_config_t cfg;
@@ -89,7 +89,7 @@ typedef struct {
 void magnet_check_default_config(magnet_check_config_t *cfg);
 void magnet_check_start(magnet_check_t *mc, const magnet_check_config_t *cfg);
 /* Renvoie true lorsque le test est terminé (tours atteints ou garde-fou). */
-bool magnet_check_feed(magnet_check_t *mc, const magnet_sample_t *s);
+bool magnet_check_feed(magnet_check_t *mc, const magnet_check_sample_t *s);
 bool magnet_check_done(const magnet_check_t *mc);
 void magnet_check_result(const magnet_check_t *mc, magnet_check_result_t *out);
 

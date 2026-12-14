@@ -17,7 +17,7 @@ static magnet_verdict_t run(uint8_t agc, uint16_t mag, float wobble, bool md,
     uint32_t angle = 0;
     for (int i = 0; i < 10000 && !magnet_check_done(&mc); ++i) {
         float phase = (float)angle / 4096.0f * 6.2831853f;
-        magnet_sample_t s = {
+        magnet_check_sample_t s = {
             .raw_angle = (uint16_t)(angle & 0x0FFF),
             .agc = agc,
             .magnitude = (uint16_t)((float)mag * (1.0f + wobble * sinf(phase))),
@@ -62,7 +62,7 @@ int main(void)
     /* Rouleau immobile : en cours puis garde-fou. */
     magnet_check_t mc;
     magnet_check_start(&mc, NULL);
-    magnet_sample_t still = { .raw_angle = 100, .agc = 64, .magnitude = 2000, .magnet_detected = true };
+    magnet_check_sample_t still = { .raw_angle = 100, .agc = 64, .magnitude = 2000, .magnet_detected = true };
     for (int i = 0; i < 10; ++i) magnet_check_feed(&mc, &still);
     magnet_check_result(&mc, &r);
     CHECK(r.verdict == MAGNET_VERDICT_IN_PROGRESS);
@@ -73,7 +73,7 @@ int main(void)
     magnet_check_start(&mc, NULL);
     int32_t a = 100;
     while (!magnet_check_done(&mc)) {
-        magnet_sample_t s = { .raw_angle = (uint16_t)(a & 0x0FFF), .agc = 64, .magnitude = 2000, .magnet_detected = true };
+        magnet_check_sample_t s = { .raw_angle = (uint16_t)(a & 0x0FFF), .agc = 64, .magnitude = 2000, .magnet_detected = true };
         magnet_check_feed(&mc, &s);
         a -= 50;
     }

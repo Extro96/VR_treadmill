@@ -45,7 +45,7 @@ bool magnet_check_done(const magnet_check_t *mc)
     return abs32(mc->travelled) >= (int32_t)mc->cfg.revolutions * AS5600_COUNTS;
 }
 
-bool magnet_check_feed(magnet_check_t *mc, const magnet_sample_t *s)
+bool magnet_check_feed(magnet_check_t *mc, const magnet_check_sample_t *s)
 {
     if (magnet_check_done(mc)) {
         return true;

@@ -242,7 +242,7 @@ esp_err_t wifi_ap_portal_start_wps(void)
     (void)esp_wifi_disconnect();
     esp_err_t e = esp_wifi_wps_enable(&cfg);
     if (e == ESP_OK) {
-        e = esp_wifi_wps_start(0);
+        e = esp_wifi_wps_start();
     }
     if (e == ESP_OK) {
         set_state(WIFI_PORTAL_WPS);

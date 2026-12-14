@@ -62,7 +62,9 @@ if(CONFIG_BENCH_HUB)
     # Listed in COMPONENTS by firmware/CMakeLists.txt for the hub profiles.
     target_link_libraries(${COMPONENT_LIB} PRIVATE
         idf::hub_core idf::hub_features idf::magnet_check idf::wifi_ap_portal idf::status_indicator
-        idf::esp_http_server idf::esp_system)
+        idf::esp_http_server idf::esp_system idf::esp_netif idf::esp_event)
+    # The FreeRTOS headers reached through esp_http_server spell the Xtensa intrinsic "asm".
+    set_property(SOURCE "hub_app.c" APPEND PROPERTY COMPILE_DEFINITIONS "asm=__asm__")
 endif()
 
 if(xtensa_sdk_source)

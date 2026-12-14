@@ -9,6 +9,8 @@
 
 #include "config_tcp.h"
 #include "config_tcp_server.h"
+#include "esp_event.h"
+#include "esp_netif.h"
 #include "esp_system.h"
 #include "hub_event.h"
 #include "hub_http.h"
@@ -92,6 +94,18 @@ int32_t hub_app_start(void)
     {
         hub_settings_defaults(&settings);
         hub_state_set_flag(HUB_FLAG_FATAL, true);
+        ret = -1;
+    }
+
+    /* lwIP and the default event loop must exist before any socket: the hub HTTP
+     * server opens its listener below, before the portal starts Wi-Fi. */
+    if (esp_netif_init() != ESP_OK)
+    {
+        ret = -1;
+    }
+    esp_err_t loop = esp_event_loop_create_default();
+    if ((loop != ESP_OK) && (loop != ESP_ERR_INVALID_STATE))
+    {
         ret = -1;
     }
 

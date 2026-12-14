@@ -1,0 +1,13 @@
+{
+	"jsonid": "input_profile",
+	"controller_type": "treadmill_debug",
+	"device_class": "TrackedDeviceClass_Controller",
+	"input_bindingui_mode": "single_device",
+	"input_source": {
+		"/input/joystick": {
+			"type": "joystick",
+			"order": 1
+		}
+	},
+	"default_bindings": []
+}

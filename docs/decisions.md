@@ -326,3 +326,44 @@ Au 1er décembre 2026, la remise concerne les sources implémentées et les cont
 **Sécurité.** Aucun mouvement sans mesure fraîche ; l’arrêt est toujours prioritaire.
 
 Justification : acquisition à 100 Hz, flux UDP mesuré le 14 décembre à 99 trames par seconde sans intervalle supérieur à 66–88 ms sur un lien propre, et retour au repos de l’estimateur confirmé environ 260 ms après la dernière variation brute. Toute modification de ces seuils suit la même autorité et conserve cet historique.
+
+### D-21 — Précisions d’interprétation validées
+
+**Autorité utilisateur, 14 décembre 2026** (« ok »), sans changer les seuils ci-dessus. La règle « une mesure âgée de plus de 100 ms ne fait jamais avancer le joueur » s’applique à l’âge estimé au moment de la réception : une mesure arrivée trop vieille est ignorée. Pendant la décroissance de 50 à 250 ms, c’est la durée sans mesure fraîche, mesurée sur l’horloge de réception du PC, qui gouverne. Après le relâchement d’un arrêt, le mouvement exige à nouveau trois mesures valides consécutives puis la rampe d’environ 100 ms, comme après une coupure. L’âge reste une estimation tant qu’aucune sonde d’horloge n’existe dans le firmware ; les objectifs de fraîcheur 20 ms / 50 ms restent donc non qualifiables à ce stade.
+
+## D-22 — Architecture du driver PC : injection dans le stick gauche, récepteur intégré
+
+**Autorité utilisateur, 14 décembre 2026** : « Je confirme car ces jeux seront ma référence de validation in-game ».
+
+**Cible.** Steam Frame alimenté en streaming par un PC Windows x86-64 sous SteamVR. Les jeux lancés en autonome sur le casque restent hors V1 (D-04). Jeux de référence pour la validation en jeu : Boneworks, Bonelab et Arizona Sunshine Remake.
+
+**Injection.** Le driver SteamVR injecte la vitesse du tapis dans l’axe du stick gauche de la manette réelle, en s’ajoutant à l’entrée physique ; l’arrêt D-21 reste prioritaire. Raison : ces jeux lient le déplacement au stick de la manette, et un appareil « tapis » séparé ne peut pas, selon toute vraisemblance, s’y lier par les bindings SteamVR. Ce point est déduit du fonctionnement des jeux et d’outils comparables, pas testé. Un périphérique virtuel « tapis » ne sert qu’au débogage. Risque accepté : une mise à jour de SteamVR peut casser le mécanisme d’interposition.
+
+**Récepteur.** La réception UDP, la machine d’états D-21 et l’estimation de vitesse vivent dans un cœur C++17 portable, embarqué directement dans le driver et réutilisé par un outil console de test. Cela remplace l’IPC `TVRC` et le récepteur séparé proposés en spécification §5.3, conservés comme historique. Le chien de garde D-21 s’exécute là où la vitesse est publiée. Le cœur pourra être sorti dans un process séparé si un autre runtime (OpenXR) devient nécessaire.
+
+**Outillage.** Visual Studio Build Tools (MSVC) accepté par l’utilisateur pour compiler le driver OpenVR.
+
+## D-23 — Driver SteamVR validé en jeu et réglages retenus
+
+**Autorité utilisateur, 14 décembre 2026** : « Je valide le fonctionnement sur Arizona aussi. Documente, pousse et merge ». Bonelab avait été validé plus tôt le même jour.
+
+**Constats sur le PC d’Extro**, Steam Frame en streaming sous SteamVR, driver compilé avec MSVC 19.44 en Release, 10 suites CTest réussies.
+- Le driver `00treadmill` se charge dans vrserver.
+- Le driver des manettes du Frame crée `/input/thumbstick/x` et `/y` par `IVRDriverInput`, dans vrserver. L’interposition de D-22 fonctionne donc avec ces manettes.
+- La manette gauche publie environ 540 mises à jour par seconde ; le driver republie environ 250 fois par seconde, sans erreur. Le flux UDP arrive à environ 100 mesures par seconde, sans perte.
+- Dans « Test du contrôleur » de SteamVR, l’axe injecté ne s’affiche que si le pouce touche le stick. En jeu, il n’en a pas besoin : `force_thumbstick_touch` reste faux par défaut.
+
+**Validation en jeu.** Validés : Bonelab et Arizona Sunshine Remake. Boneworks n’a pas été testé.
+
+**Réglages retenus**, dans `steamvr.vrsettings` d’Extro et non dans les valeurs par défaut du dépôt :
+- `direction` 1 ;
+- `stick_full_scale_deg_per_s` 120, pour un rythme manuel d’environ 100 °/s ;
+- `max_injection` 1.0 ;
+- `sprint_enabled` vrai, `sprint_threshold_deg_per_s` 110, `sprint_mode` `pulse`. Avec l’hystérésis par défaut de 10 %, le sprint se relâche sous 99 °/s.
+
+Les valeurs par défaut du dépôt restent inertes : gain et seuil à 0, sprint désactivé. Aucune valeur n’y est présentée comme une calibration.
+
+**Limites connues.**
+- Les réglages viennent d’une roue tournée à la main, pas du tapis. Les pics de 120 à 145 °/s déclenchent de courts sprints ; Extro garde ce réglage, à revoir sur le vrai tapis.
+- Le diamètre du rouleau n’est toujours pas mesuré.
+- Le point d’accès Wi-Fi du PC utilisé pendant l’essai est un mode dégradé, pas une topologie retenue.

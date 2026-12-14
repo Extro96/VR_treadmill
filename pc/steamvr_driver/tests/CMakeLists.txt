@@ -1,0 +1,11 @@
+foreach(test_name IN ITEMS test_stick_injector test_driver_settings test_vtable_patch test_sprint)
+    add_executable(${test_name} "${test_name}.cpp")
+    target_include_directories(${test_name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../tests")
+    target_link_libraries(${test_name} PRIVATE treadmill_injection)
+    add_test(NAME driver_${test_name} COMMAND ${test_name})
+endforeach()
+
+add_executable(test_input_hook test_input_hook.cpp)
+target_include_directories(test_input_hook PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../tests")
+target_link_libraries(test_input_hook PRIVATE treadmill_input_hook)
+add_test(NAME driver_test_input_hook COMMAND test_input_hook)

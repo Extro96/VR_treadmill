@@ -1,0 +1,28 @@
+{
+	"driver_00treadmill": {
+		"enable": true,
+		"loadPriority": 1000,
+
+		"esp32_host": "",
+		"local_udp_port": 0,
+		"roller_diameter_mm": 0.0,
+
+		"injection_enabled": false,
+		"stick_full_scale_deg_per_s": 0.0,
+		"max_injection": 1.0,
+		"direction": 1,
+		"target_hand": "left",
+		"stick_axis_paths": "/input/joystick/y,/input/thumbstick/y",
+		"republish_hz": 250,
+		"force_thumbstick_touch": false,
+
+		"sprint_enabled": false,
+		"sprint_threshold_deg_per_s": 0.0,
+		"sprint_hysteresis_deg_per_s": 0.0,
+		"sprint_mode": "pulse",
+		"sprint_pulse_ms": 100,
+
+		"debug_treadmill_device": false,
+		"log_scalar_components": true
+	}
+}

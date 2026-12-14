@@ -1,0 +1,12 @@
+[
+	{
+		"language_tag": "en_US",
+		"treadmill_debug": "Treadmill (debug)",
+		"/input/joystick": "Treadmill speed"
+	},
+	{
+		"language_tag": "fr_FR",
+		"treadmill_debug": "Tapis (debug)",
+		"/input/joystick": "Vitesse du tapis"
+	}
+]

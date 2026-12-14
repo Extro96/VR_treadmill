@@ -10,6 +10,8 @@
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "esp_wps.h"
+#include "hub_event.h"
+#include "hub_state.h"
 #include "wifi_ap_portal.h"
 
 static const char *TAG = "wifi_ap_portal";
@@ -58,12 +60,14 @@ static esp_err_t start_ap(void)
     portal_http_set_captive(true);
     (void)captive_dns_start();
     set_state(WIFI_PORTAL_AP_SETUP);
+    hub_state_set_flag(HUB_FLAG_AP_ACTIVE, true);
     xTimerStart(s_retry, 0);
     return ESP_OK;
 }
 
 static void stop_ap(void)
 {
+    hub_state_set_flag(HUB_FLAG_AP_ACTIVE, false);
     captive_dns_stop();
     portal_http_set_captive(false);
     xTimerStop(s_retry, 0);
@@ -130,6 +134,8 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
                 s_try = (d->reason == WIFI_REASON_NO_AP_FOUND) ? WIFI_PORTAL_TRY_NOT_FOUND : WIFI_PORTAL_TRY_AUTH_FAILED;
                 set_state(WIFI_PORTAL_AP_SETUP);
             } else if (s_state == WIFI_PORTAL_STA_READY) {
+                hub_state_set_flag(HUB_FLAG_STA_CONNECTED, false);
+                hub_event_publish(HUB_EVT_WIFI_STA_LOST, (int32_t)d->reason, 0);
                 set_state(WIFI_PORTAL_STA_RECONNECT);
                 xTimerChangePeriod(s_fallback, pdMS_TO_TICKS(WIFI_AP_PORTAL_LINK_LOSS_MS), 0);
                 (void)esp_wifi_connect();
@@ -141,6 +147,8 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         case WIFI_EVENT_STA_WPS_ER_SUCCESS:
             (void)esp_wifi_wps_disable();
             s_wps_pending = true;
+            hub_state_set_flag(HUB_FLAG_WPS_ACTIVE, false);
+            hub_event_publish(HUB_EVT_WIFI_WPS_DONE, 1, 0);
             set_state(WIFI_PORTAL_STA_CONNECTING);
             xTimerChangePeriod(s_fallback, pdMS_TO_TICKS(WIFI_AP_PORTAL_BOOT_TIMEOUT_MS), 0);
             (void)esp_wifi_connect();
@@ -148,6 +156,8 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         case WIFI_EVENT_STA_WPS_ER_FAILED:
         case WIFI_EVENT_STA_WPS_ER_TIMEOUT:
             (void)esp_wifi_wps_disable();
+            hub_state_set_flag(HUB_FLAG_WPS_ACTIVE, false);
+            hub_event_publish(HUB_EVT_WIFI_WPS_DONE, 0, 0);
             (void)start_ap();
             break;
         default: break;
@@ -177,6 +187,9 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         } else {
             set_state(WIFI_PORTAL_STA_READY);
         }
+        hub_state_set_flag(HUB_FLAG_STA_CONNECTED, true);
+        hub_state_set_flag(HUB_FLAG_WPS_ACTIVE, false);
+        hub_event_publish(HUB_EVT_WIFI_STA_CONNECTED, (int32_t)e->ip_info.ip.addr, 0);
         ESP_LOGI(TAG, "IP %s", s_ip);
     }
 }

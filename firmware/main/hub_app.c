@@ -4,7 +4,9 @@
  */
 #include "hub_app.h"
 
+#include <inttypes.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "config_tcp.h"
@@ -13,6 +15,8 @@
 #include "esp_random.h"
 #include "esp_netif.h"
 #include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "hub_event.h"
 #include "hub_http.h"
 #include "hub_profile.h"
@@ -27,6 +31,7 @@
 
 #define HUB_APP_LED_PERIOD_US    UINT64_C(20000) /* 50 Hz LED refresh (section 8). */
 #define HUB_APP_BUTTON_PERIOD_US UINT64_C(10000) /* 10 ms button sampling (section 8). */
+#define HUB_APP_LIVE_PERIOD_US   UINT64_C(100000) /* /api/live refresh, 10 Hz. */
 #define HUB_APP_ERASE_SHOW_US    UINT64_C(1000000) /* Violet solid 1 s, then restart. */
 
 static hub_settings_t settings;
@@ -39,6 +44,100 @@ static bool started;
 static uint64_t session;      /* UD01 session, new at each boot. */
 static uint32_t ud01_sequence; /* Acquisition task only. */
 static ud01_slot_t ud01_slot;  /* Acquisition -> service, lock-free. */
+
+/* Live rotation for /api/live: written by the service task, read by httpd. */
+typedef struct
+{
+    uint64_t published_us;
+    int64_t turns_milli; /* Turns since boot, integrated from the speed. */
+    uint32_t sequence;
+    uint32_t sample_age_us;
+    uint32_t angle_mdeg;
+    int32_t speed_mdeg_per_second;
+    uint32_t bus_error;
+    uint32_t missed_deadline;
+    uint32_t publish_drop;
+    uint16_t raw_angle;
+    uint16_t magnitude;
+    uint8_t status;
+    uint8_t agc;
+    bool present;
+    bool angle_valid;
+    bool speed_valid;
+    bool sample_age_present;
+} hub_live_t;
+
+static portMUX_TYPE live_lock = portMUX_INITIALIZER_UNLOCKED;
+static hub_live_t live;
+static bench_snapshot_t live_copy; /* Service task scratch, too large for its stack. */
+static uint64_t next_live_us;
+static int64_t turns_micro;
+
+static void prv_update_live(bench_app_t* app)
+{
+    hub_live_t next;
+    uint64_t dt_us;
+
+    if ((app == NULL) || (bench_snapshot_copy(app, &live_copy) != 0))
+    {
+        return; /* Busy or stopped: keep the previous view, its age tells the page. */
+    }
+    taskENTER_CRITICAL(&live_lock);
+    next = live;
+    taskEXIT_CRITICAL(&live_lock);
+
+    /* Integrate the speed between publications: robust to fast rollers, unlike angle deltas at 10 Hz. */
+    if (next.present && live_copy.rotation.speed_valid && (live_copy.published_us > next.published_us))
+    {
+        dt_us = live_copy.published_us - next.published_us;
+        turns_micro += ((int64_t)live_copy.rotation.speed_mdeg_per_second * (int64_t)dt_us) / INT64_C(360000);
+    }
+    next.present = true;
+    next.published_us = live_copy.published_us;
+    next.turns_milli = turns_micro / 1000;
+    next.sequence = live_copy.sequence;
+    next.sample_age_present = live_copy.sample_age_present;
+    next.sample_age_us = live_copy.sample_age_us;
+    next.angle_valid = live_copy.rotation.angle_valid;
+    next.angle_mdeg = live_copy.rotation.angle_mdeg;
+    next.speed_valid = live_copy.rotation.speed_valid;
+    next.speed_mdeg_per_second = live_copy.rotation.speed_mdeg_per_second;
+    next.raw_angle = live_copy.sample.raw_angle;
+    next.status = live_copy.diagnostic.status;
+    next.agc = live_copy.diagnostic.automatic_gain;
+    next.magnitude = live_copy.diagnostic.magnitude;
+    next.bus_error = live_copy.counters.bus_error;
+    next.missed_deadline = live_copy.counters.missed_deadline;
+    next.publish_drop = live_copy.counters.publish_drop;
+    taskENTER_CRITICAL(&live_lock);
+    live = next;
+    taskEXIT_CRITICAL(&live_lock);
+}
+
+/* GET /api/live (httpd task): integers only, the page formats them. */
+static int prv_live_json(char* buf, unsigned len)
+{
+    hub_live_t v;
+    int n;
+    taskENTER_CRITICAL(&live_lock);
+    v = live;
+    taskEXIT_CRITICAL(&live_lock);
+    if (!v.present)
+    {
+        return -1;
+    }
+    n = snprintf(buf, len,
+                 "{\"schema\":\"live/1\",\"state\":\"%s\",\"seq\":%" PRIu32 ",\"age_ms\":%s%" PRIu32 ","
+                 "\"angle_mdeg\":%" PRIu32 ",\"angle_valid\":%s,\"speed_mdeg_s\":%" PRId32 ",\"speed_valid\":%s,"
+                 "\"turns_milli\":%" PRId64 ",\"raw\":%u,\"status\":%u,\"agc\":%u,\"magnitude\":%u,"
+                 "\"bus_error\":%" PRIu32 ",\"missed\":%" PRIu32 ",\"publish_drop\":%" PRIu32 "}",
+                 hub_state_name(hub_state_get()), v.sequence, v.sample_age_present ? "" : "-",
+                 v.sample_age_present ? (v.sample_age_us / 1000U) : 1U, v.angle_mdeg, v.angle_valid ? "true" : "false",
+                 v.speed_mdeg_per_second, v.speed_valid ? "true" : "false", v.turns_milli, (unsigned)v.raw_angle,
+                 (unsigned)v.status, (unsigned)v.agc, (unsigned)v.magnitude, v.bus_error, v.missed_deadline,
+                 v.publish_drop);
+    return ((n < 0) || ((unsigned)n >= len)) ? -1 : n;
+}
 
 /* Credentials saved from the hub's Wi-Fi tab: try them like the portal does. */
 static void prv_on_credentials(const hub_event_t* event, void* ctx)
@@ -128,6 +227,7 @@ int32_t hub_app_start(void)
     }
 
     /* Hub HTTP owns port 80; the captive portal adds its routes to it. */
+    hub_http_set_live_provider(prv_live_json);
     if (hub_http_start() != 0)
     {
         ret = -1;
@@ -157,7 +257,7 @@ int32_t hub_app_start(void)
     return ret;
 }
 
-void hub_app_step(uint64_t now_us)
+void hub_app_step(bench_app_t* app, uint64_t now_us)
 {
     config_tcp_inputs_t inputs = {0};
 
@@ -169,6 +269,12 @@ void hub_app_step(uint64_t now_us)
     {
         next_button_us = now_us + HUB_APP_BUTTON_PERIOD_US;
         prv_step_button(now_us);
+    }
+
+    if (now_us >= next_live_us)
+    {
+        next_live_us = now_us + HUB_APP_LIVE_PERIOD_US;
+        prv_update_live(app);
     }
 
     /* UD01 to the US01 subscriber, then TC01 restricted to that subscriber. */

@@ -37,6 +37,13 @@ static esp_err_t redirect(httpd_req_t *req)
 static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t err)
 {
     (void)err;
+    /* An unknown API route is a client bug, not a captive probe: answer JSON, never redirect. */
+    if (strncmp(req->uri, "/api/", 5) == 0) {
+        (void)httpd_resp_set_status(req, "404 Not Found");
+        (void)httpd_resp_set_type(req, "application/json");
+        (void)httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+        return httpd_resp_sendstr(req, "{\"error\":\"not_found\"}");
+    }
     return redirect(req);
 }
 

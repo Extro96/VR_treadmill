@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 
+#include "bench_app.h"
 #include "bench_types.h"
 #include "sensor_port.h"
 
@@ -23,8 +24,8 @@ extern "C"
 /** Start NVS settings, Wi-Fi (AP/portal/station), hub HTTP and TC01. Service task. */
 int32_t hub_app_start(void);
 
-/** Bounded, non-blocking hub work. Service task. */
-void hub_app_step(uint64_t now_us);
+/** Bounded, non-blocking hub work; copies the live rotation at 10 Hz. Service task. */
+void hub_app_step(bench_app_t* app, uint64_t now_us);
 
 /**
  * Publish one acquisition slot to the UD01 stream. Acquisition task, lock-free.

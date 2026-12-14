@@ -513,7 +513,7 @@ static void prv_service_task(void* context)
                 bench_network_sdk_step((uint64_t)now_us);
 #endif /* defined(CONFIG_BENCH_NETWORK) */
 #if defined(CONFIG_BENCH_HUB) /* TC01 poll, LED and button on the existing service owner. */
-                hub_app_step((uint64_t)now_us);
+                hub_app_step(app, (uint64_t)now_us);
 #endif /* defined(CONFIG_BENCH_HUB) */
             }
         }

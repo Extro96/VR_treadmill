@@ -283,6 +283,23 @@ static esp_err_t prv_system_get(httpd_req_t* req)
     return prv_json(req, "200 OK", body);
 }
 
+static hub_http_live_fn s_live;
+
+void hub_http_set_live_provider(hub_http_live_fn fn)
+{
+    s_live = fn;
+}
+
+static esp_err_t prv_live_get(httpd_req_t* req)
+{
+    char buf[512];
+    if ((s_live == NULL) || (s_live(buf, sizeof(buf)) < 0))
+    {
+        return prv_json(req, "503 Service Unavailable", "{\"error\":\"no_live_data\"}");
+    }
+    return prv_json(req, "200 OK", buf);
+}
+
 static esp_err_t prv_magnet_get(httpd_req_t* req)
 {
     char buf[512];
@@ -310,6 +327,7 @@ int hub_http_start(void)
         {.uri = "/api/wifi", .method = HTTP_GET, .handler = prv_wifi_get},
         {.uri = "/api/wifi/connect", .method = HTTP_POST, .handler = prv_wifi_connect},
         {.uri = "/api/wifi/forget", .method = HTTP_POST, .handler = prv_action},
+        {.uri = "/api/live", .method = HTTP_GET, .handler = prv_live_get},
         {.uri = "/api/magnet", .method = HTTP_GET, .handler = prv_magnet_get},
         {.uri = "/api/magnet/start", .method = HTTP_POST, .handler = prv_action},
         {.uri = "/api/system", .method = HTTP_GET, .handler = prv_system_get},

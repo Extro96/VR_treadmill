@@ -7,7 +7,9 @@
 extern "C" {
 #endif
 #define BUTTON_LONG_PRESS_MS 10000u
-#define BUTTON_DEBOUNCE_MS 30u
+#define BUTTON_SAMPLE_MS 10u
+#define BUTTON_DEBOUNCE_MS 50u
+#define BUTTON_COUNTDOWN_MS 3000u /* hold 3..10 s: visible countdown */
 typedef enum { BUTTON_NONE = 0, BUTTON_SHORT, BUTTON_LONG, BUTTON_LONG_ARMED } button_action_t;
 typedef struct {
     bool pressed;

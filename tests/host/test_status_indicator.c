@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "status_indicator.h"
+int test_hub_mapping(void);
 
 static int eq(si_rgb_t a, si_rgb_t b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 static int dark(si_rgb_t c) { return c.r == 0 && c.g == 0 && c.b == 0; }
@@ -121,6 +122,28 @@ int main(void)
     test_one_shot_returns_to_previous();
     test_profile_pending_flash();
     test_button();
+    test_hub_mapping();
     puts("status_indicator: OK");
+    return 0;
+}
+
+/* Correspondance hub_state -> LED : un état LED par état hub, et défaut prioritaire. */
+#include "status_indicator_hub.h"
+int test_hub_mapping(void);
+int test_hub_mapping(void)
+{
+    uint32_t seen = 0;
+    for (unsigned s = 0; s < HUB_STATE_COUNT; ++s) {
+        si_state_t m = si_from_hub_state((hub_state_t)s);
+        assert(m < SI_STATE_COUNT && !(seen & (1u << m)));
+        seen |= 1u << m;
+    }
+    si_led_t led; si_led_init(&led);
+    si_apply_hub_flags(&led, HUB_FLAG_BOOTED | HUB_FLAG_STA_CONNECTED | HUB_FLAG_DRIVER | HUB_FLAG_MOVING, 10);
+    assert(si_led_current(&led) == SI_STATE_ROLLER_MOVING);
+    si_apply_hub_flags(&led, HUB_FLAG_BOOTED | HUB_FLAG_STA_CONNECTED | HUB_FLAG_DRIVER | HUB_FLAG_MOVING | HUB_FLAG_MAGNET_FAULT, 20);
+    assert(si_led_current(&led) == SI_STATE_MAGNET_FAULT);
+    si_apply_hub_flags(&led, HUB_FLAG_BOOTED | HUB_FLAG_AP_ACTIVE | HUB_FLAG_PORTAL_CLIENT, 30);
+    assert(si_led_current(&led) == SI_STATE_SETUP_CLIENT);
     return 0;
 }

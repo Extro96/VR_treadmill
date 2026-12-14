@@ -47,7 +47,7 @@ work/build-pc/tools/treadmill_monitor/treadmill_monitor.exe --simulate
 
 L’adresse ci-dessus est un exemple. Options : `--host <ipv4>` (littéral IPv4, pas de résolution DNS), `--diameter-mm N`, `--duration-s N`, `--local-port N` (port local, éphémère par défaut), `--simulate`. Ctrl+C arrête le mode réel.
 
-L’outil affiche environ dix fois par seconde l’état, la vitesse angulaire, la vitesse linéaire, la médiane, le 99e percentile et le maximum des âges relatifs, les pertes de séquence, les doublons, les lignes anciennes, les lignes invalides, le nombre de coupures de plus de 250 ms et la session. Une coupure est comptée à chaque passage en `LINK_LOST` après un état `ACTIVE`, critère de qualité du lien D-21. Chaque transition d’état est imprimée sur sa propre ligne.
+L’outil affiche environ dix fois par seconde l’état, la vitesse angulaire, la vitesse linéaire, la médiane, le 99e percentile et le maximum des âges relatifs, les pertes de séquence, les doublons, les lignes anciennes, les lignes invalides, le nombre de coupures de plus de 250 ms et la session. Une coupure est comptée à chaque passage en `LINK_LOST` après tout autre état, y compris pendant la rampe de reprise, critère de qualité du lien D-21. Un redémarrage confirmé de l’ESP32 compte aussi comme une coupure. Chaque transition d’état est imprimée sur sa propre ligne.
 
 Le mode simulé enchaîne : montée en vitesse, coupure de 30 ms (HOLD), coupure de 150 ms (DECAY), coupure de 400 ms (LINK_LOST puis RESUMING), redémarrage de l’ESP32 avec nouvelle session, 100 ms de diagnostic magnétique invalide, arrêt explicite de 200 ms. Il injecte aussi des doublons et des datagrammes retardés. Les datagrammes passent par le même décodeur que le mode réel.
 

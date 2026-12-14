@@ -189,7 +189,9 @@ DriverOutput OutputStateMachine::evaluate(std::uint64_t now_us) const noexcept {
 }
 
 void LinkLossCounter::observe(DriverState state) noexcept {
-    if (state == DriverState::Active) {
+    // Any state other than LINK_LOST means datagrams were flowing again, so the next
+    // LINK_LOST is a new interruption, even if the ramp never reached ACTIVE.
+    if (state != DriverState::LinkLost) {
         armed_ = true;
     } else if (state == DriverState::LinkLost && armed_) {
         ++count_;

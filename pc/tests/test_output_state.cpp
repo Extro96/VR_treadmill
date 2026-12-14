@@ -276,9 +276,9 @@ void test_no_rise_without_measurement_property() {
 
 void test_link_loss_counter() {
     LinkLossCounter n;
-    n.observe(DriverState::LinkLost); // start-up: never active
-    n.observe(DriverState::Resuming);
+    n.observe(DriverState::LinkLost); // start-up: no link yet
     CHECK_EQ(n.count(), 0);
+    n.observe(DriverState::Resuming);
     n.observe(DriverState::Active);
     n.observe(DriverState::Hold);
     n.observe(DriverState::Decay);
@@ -286,12 +286,15 @@ void test_link_loss_counter() {
     n.observe(DriverState::LinkLost);
     CHECK_EQ(n.count(), 1);
     n.observe(DriverState::Resuming);
-    n.observe(DriverState::LinkLost); // lost again before being active: same interruption
-    CHECK_EQ(n.count(), 1);
+    n.observe(DriverState::LinkLost); // lost again during the ramp: a new interruption
+    CHECK_EQ(n.count(), 2);
+    n.observe(DriverState::Resuming);
+    n.observe(DriverState::LinkLost);
+    CHECK_EQ(n.count(), 3);
     n.observe(DriverState::Active);
     n.observe(DriverState::Stopped);
     n.observe(DriverState::LinkLost);
-    CHECK_EQ(n.count(), 2);
+    CHECK_EQ(n.count(), 4);
 }
 
 // Measurements during a stop keep the link alive: a long stop does not read as a link loss.

@@ -136,3 +136,15 @@ target_include_directories(hub_core PUBLIC
 add_executable(hub_core_component test_hub_core.c)
 target_link_libraries(hub_core_component PRIVATE hub_core)
 add_test(NAME hub_core_component COMMAND hub_core_component)
+
+set(STATUS_INDICATOR_DIR "${BENCH_COMPONENTS_DIR}/status_indicator")
+add_library(status_indicator STATIC
+    "${STATUS_INDICATOR_DIR}/status_indicator.c"
+    "${STATUS_INDICATOR_DIR}/status_indicator_hub.c"
+    "${STATUS_INDICATOR_DIR}/button_fsm_impl.c"
+)
+target_include_directories(status_indicator PUBLIC "${STATUS_INDICATOR_DIR}/include")
+target_link_libraries(status_indicator PUBLIC hub_core)
+add_executable(status_indicator_component test_status_indicator.c)
+target_link_libraries(status_indicator_component PRIVATE status_indicator)
+add_test(NAME status_indicator_component COMMAND status_indicator_component)

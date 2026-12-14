@@ -160,6 +160,20 @@ static esp_err_t prv_profile_post(httpd_req_t* req)
     return ret;
 }
 
+/* JSON-escapes an SSID (<= 32 bytes) into a static buffer; control bytes become '?'. */
+static const char* prv_escape(const char* in)
+{
+    static char out[(HUB_WIFI_SSID_MAX * 2U) + 1U];
+    size_t n = 0U;
+    for (; (*in != '\0') && (n + 2U < sizeof(out)); in++)
+    {
+        if ((*in == '"') || (*in == '\\')) { out[n++] = '\\'; out[n++] = *in; }
+        else { out[n++] = ((unsigned char)*in < 0x20U) ? '?' : *in; }
+    }
+    out[n] = '\0';
+    return out;
+}
+
 /* SSID and mode only: the password is never part of any reply. */
 static esp_err_t prv_wifi_get(httpd_req_t* req)
 {
@@ -169,13 +183,12 @@ static esp_err_t prv_wifi_get(httpd_req_t* req)
     esp_err_t ret;
     if (((flags & HUB_FLAG_STA_CONNECTED) != 0U) && (esp_wifi_sta_get_ap_info(&ap) == ESP_OK)) { rssi = ap.rssi; }
     (void)xSemaphoreTake(s_lock, portMAX_DELAY);
-    /* SSID bytes are user text: escape '"' and '\\' minimalistically by refusing them in display. */
     (void)snprintf(s_json, sizeof(s_json),
-                   "{\"schema\":\"wifi/1\",\"ap\":%s,\"sta\":%s,\"configured\":%s,\"ssid_len\":%u,\"rssi\":%d}",
+                   "{\"schema\":\"wifi/1\",\"ap\":%s,\"sta\":%s,\"configured\":%s,\"ssid\":\"%s\",\"rssi\":%d}",
                    ((flags & HUB_FLAG_AP_ACTIVE) != 0U) ? "true" : "false",
                    ((flags & HUB_FLAG_STA_CONNECTED) != 0U) ? "true" : "false",
                    hub_wifi_credentials_present(&s_settings.wifi) ? "true" : "false",
-                   (unsigned)strlen(s_settings.wifi.ssid), rssi);
+                   prv_escape(s_settings.wifi.ssid), rssi);
     ret = prv_json(req, "200 OK", s_json);
     xSemaphoreGive(s_lock);
     return ret;

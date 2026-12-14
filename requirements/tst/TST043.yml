@@ -1,0 +1,25 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Mesure de la vitesse de marche sur le tapis
+level: 1.42
+links:
+- SWR058: rHtRRdGnfkjHXS2roJPzJ4A3lrnxvOm5rIqW6OkBvy8=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md §12 ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Sur le tapis, au moins cinq mesures par rythme (lent, habituel, rapide) : durée jusqu’au résultat, résultat comparé à la moyenne d’une capture UD01 de 20 s au même rythme (écart attendu sous 5 %), et coefficient de variation observé. Départ arrêté, départ en marche, arrêt en cours de mesure, rotation à la main par à-coups (attendu : irrégulière ou aucune marche, jamais un résultat stable aberrant). Ajuster les seuils de 20 °/s et 12 % selon les mesures et consigner les valeurs retenues. Acquisition : aucune erreur I²C ni créneau manqué de plus qu’hors mesure.
+verification: |
+  Méthode spécifiée, non exécutée ; tests hôtes de l’algorithme passés. Aucun essai matériel revendiqué.

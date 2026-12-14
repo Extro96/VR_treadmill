@@ -16,9 +16,9 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 (questions) ; D-24 proposition non validée ; docs/conception-detaillee/hub-configuration.md §6
+  U08 (questions) ; U10 (premier jet validé, canal TCP demandé) ; D-24 ; docs/conception-detaillee/hub-configuration.md §6
 status: derive_propose
 text: |
-  Chaque réglage doit avoir un seul propriétaire, l’ESP32 ou le driver, documenté. Les réglages détenus par l’ESP32 et utilisés par le driver doivent lui parvenir automatiquement dès l’établissement de la liaison et après chaque modification, par un canal dédié, sans compromettre l’arrêt prioritaire de D-21. Proposition en attente de décision de l’utilisateur.
+  Chaque réglage doit avoir un seul propriétaire, l’ESP32 ou le driver, documenté. Les réglages détenus par l’ESP32 et utilisés par le driver doivent lui parvenir automatiquement dès l’établissement de la liaison et après chaque modification, par un canal dédié à livraison garantie (TCP, U10), sans compromettre l’arrêt prioritaire de D-21. L’orientation est validée comme premier jet par l’utilisateur ; son détail reste à valider.
 verification: |
   TST038, TST039 ; aucun essai matériel revendiqué.

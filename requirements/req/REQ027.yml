@@ -16,7 +16,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 ; docs/conception-detaillee/hub-configuration.md §7
+  U08 ; U10 (AS5600 en 3,3 V) ; docs/conception-detaillee/hub-configuration.md §7
 status: impose
 text: |
   Le hub doit proposer un test qui indique si l’aimant installé est compatible avec le capteur et s’il est placé à une distance et dans un centrage qui le gardent dans la bonne plage, avec un conseil exploitable (rapprocher, éloigner, recentrer, changer d’aimant).

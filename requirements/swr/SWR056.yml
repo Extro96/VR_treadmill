@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Bouton de mise en service
+level: 1.55
+links:
+- REQ024: Rzeowr3UqDzacXc49TpegojKAqmh9bU-If0RBfM149c=
+- REQ031: JaK2sjjPn7FIBRUURauvsuAvYLDvosPx53CCc7o0eTo=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09
+status: solution_proposee_a_valider
+text: |
+  Le bouton est échantillonné toutes les 10 ms par la tâche de service, avec un anti-rebond de 50 ms, sans interruption ni nouvelle tâche. Appui de 1 à 3 s : fenêtre WPS (SWR052). Maintien de 3 à 10 s : compte à rebours sur la LED, relâcher annule. Maintien de 10 s : effacement atomique du seul enregistrement des identifiants, profils conservés, redémarrage en AP_SETUP. Un bouton dédié vers la masse avec pull-up interne est recommandé ; GPIO0 (BOOT) est admis s’il n’est appuyé qu’après le démarrage, car maintenu à la mise sous tension il fait entrer l’ESP32 en téléchargement ROM. La broche est fixée dans le contrat matériel.
+verification: |
+  TST032, TST042 ; aucun essai matériel/runtime revendiqué.

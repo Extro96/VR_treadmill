@@ -368,31 +368,33 @@ Les valeurs par défaut du dépôt restent inertes : gain et seuil à 0, sprint 
 - Le diamètre du rouleau n’est toujours pas mesuré.
 - Le point d’accès Wi-Fi du PC utilisé pendant l’essai est un mode dégradé, pas une topologie retenue.
 
-## D-24 — Répartition des réglages entre l’ESP32 et le driver (proposition)
+## D-24 — Répartition des réglages entre l’ESP32 et le driver
 
-**Proposition de l’assistant, 14 décembre 2026, non validée.** Extro a posé
-la question en U08 sans trancher. Détail dans
+**Premier jet validé par l’utilisateur le 14 décembre 2026 (U10)** :
+« Très bon premier jet », avec une demande de lien TCP pour garantir l’envoi
+et la réception. Le détail reste une proposition à valider. Détail dans
 [hub de configuration](conception-detaillee/hub-configuration.md), §6, et
 dans REQ028, SWR048 à SWR051.
 
-**Proposé.** Ce qui décrit le tapis (direction de montage, diamètre du
+**Répartition.** Ce qui décrit le tapis (direction de montage, diamètre du
 rouleau) et les préférences de jeu (pleine échelle du stick, injection
-maximale, sprint) sont stockés dans l’ESP32 et réglés depuis le hub. L’ESP32
-les pousse au driver par un canal dédié sur le port UDP 8082 : profil
-`UP01`, acquittement `UA01`, génération du profil dans l’en-tête d’un flux
-`UD02`. Ce qui dépend du PC, de SteamVR ou de la manette reste dans
-`steamvr.vrsettings` : adresse de l’ESP32, interrupteur `injection_enabled`,
-main et axes ciblés, cadence, débogage. Les seuils D-21 restent des
-constantes du driver.
+maximale, sprint) sont stockés dans l’ESP32 et réglés depuis le hub. Ce qui
+dépend du PC, de SteamVR ou de la manette reste dans `steamvr.vrsettings` :
+adresse de l’ESP32, interrupteur `injection_enabled`, main et axes ciblés,
+cadence, débogage. Les seuils D-21 restent des constantes du driver.
+
+**Canal.** TCP 8083 sur l’ESP32. Le driver ouvre la connexion et la garde ;
+l’ESP32 y pousse le profil (`PROF`) à la connexion et après chaque
+modification ; le driver acquitte l’application (`PACK`) et maintient le
+lien (`PING`). Une connexion ouverte par l’ESP32 vers le PC est possible
+mais écartée : le driver devrait écouter en serveur et le pare-feu Windows
+bloque par défaut les connexions entrantes. Le flux `UD01` reste en UDP et
+inchangé. Le premier jet sur UDP (`UD02`, `UP01`, `UA01`) est remplacé.
 
 **Garde-fous.** Le driver borne et peut refuser un profil, ne l’applique
 qu’à l’arrêt, garde ses valeurs locales tant qu’aucun profil valide n’est
 reçu, et l’ESP32 ne peut pas activer l’injection. L’arrêt D-21 reste
 prioritaire.
 
-**Alternatives.** Tout garder dans le driver (statu quo, pas de réglage
-depuis le téléphone) ; lecture HTTP du profil par le driver (client HTTP
-dans le driver, pas de notification de changement).
-
-**Autorité requise.** Utilisateur. Rien n’est implémenté avant sa décision.
-
+**Autorité requise.** Utilisateur pour le détail. Rien n’est implémenté
+avant sa validation.

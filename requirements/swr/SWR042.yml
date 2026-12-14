@@ -18,7 +18,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09 ; docs/conception-detaillee/hub-configuration.md §3 ; D-09
+  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §3 ; D-09
 status: solution_proposee_a_valider
 text: |
   En mode AP uniquement, une tâche statique (xTaskCreateStatic) répond sur UDP 53 avec un tampon statique de 512 octets, une requête à la fois. Toute requête A reçoit l’adresse de l’AP avec une durée de vie courte ; une requête AAAA reçoit une réponse sans enregistrement ; une requête mal formée est ignorée. Le serveur DNS de l’exemple ESP-IDF, qui crée sa tâche dynamiquement, n’est pas repris tel quel.

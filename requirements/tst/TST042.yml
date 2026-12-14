@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Bouton : WPS, annulation et retour en point d’accès
+level: 1.41
+links:
+- SWR039: yUJIZxur83j6UyXZPVDvKS5_eJH_4z5sCNFGUphFnko=
+- SWR056: kEpU-Hv5Ze-yl9e0qiiNxjKTu56c2aLiXRAOmcn83iQ=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Appuis de 0,5 s, 2 s, 5 s puis relâché, et 10 s : rebond ignoré, fenêtre WPS, annulation sans effet, effacement des seuls identifiants et redémarrage en AP_SETUP avec profils conservés. Coupure d’alimentation pendant l’effacement : identifiants anciens ou absents, jamais corrompus. Si GPIO0 est retenu, vérifier qu’un démarrage normal n’est pas perturbé.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

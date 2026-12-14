@@ -11,9 +11,10 @@ header: |
   Démarrage sans identifiants et repli en point d’accès
 level: 1.31
 links:
-- SWR038: KYy-BjokaAzReAtnmi9seKQaJXPLfIQPl07F5N0zeg4=
-- SWR039: 3InF3_FtiL7Vqk1Vr85OvZhVXru9SP2mKE8chbFYDc8=
-- SWR040: JBOqueuHpN7XT5qpzWPxJj6KoFG_UiSkLuID6X96jE8=
+- SWR038: 1m7hCU2Tg3yzNe54ImwAQVNC_L1csQpuvWoBzNpQw88=
+- SWR039: yUJIZxur83j6UyXZPVDvKS5_eJH_4z5sCNFGUphFnko=
+- SWR040: GI-jM2l9lUogZYNxRk-tu8S6Z_zfVMhNwdfbGq3m9TU=
+- SWR056: kEpU-Hv5Ze-yl9e0qiiNxjKTu56c2aLiXRAOmcn83iQ=
 normative: true
 phase: hub_configuration
 ref: ''

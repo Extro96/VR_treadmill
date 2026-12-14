@@ -12,15 +12,16 @@ header: |
 level: 1.38
 links:
 - REQ021: aoKVcYYHw-WFKHgehfc9U5LeMbfeRUuQXPnbovLjMUk=
-- REQ024: NWwGecpZdX-DakuXaEVO28h577dpp2t1Itcrbz_ySCE=
+- REQ024: Rzeowr3UqDzacXc49TpegojKAqmh9bU-If0RBfM149c=
+- REQ031: JaK2sjjPn7FIBRUURauvsuAvYLDvosPx53CCc7o0eTo=
 normative: true
 phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09
+  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09
 status: solution_proposee_a_valider
 text: |
-  Au démarrage, sans identifiants, le firmware entre en AP_SETUP. Avec identifiants, il tente la station ; sans adresse IP au bout de 60 s proposés, il entre en AP_SETUP. Après une perte de lien en station, il applique le cycle de reconnexion de SWR032 et n’entre en AP_SETUP qu’après 5 min proposés sans adresse. En AP_SETUP sans client associé, il réessaie les identifiants enregistrés toutes les 5 min ; il ne le fait pas tant qu’un client est associé. Le hub permet aussi un retour explicite en mise en service. L’acquisition reste opérationnelle dans tous les modes.
+  Au démarrage, sans identifiants, le firmware entre en AP_SETUP. Avec identifiants, il tente la station ; sans adresse IP au bout de 60 s proposés, il entre en AP_SETUP. Après une perte de lien en station, il applique le cycle de reconnexion de SWR032 et n’entre en AP_SETUP qu’après 5 min proposés sans adresse. En AP_SETUP sans client associé, il réessaie les identifiants enregistrés toutes les 5 min ; il ne le fait pas tant qu’un client est associé. Le hub et le bouton maintenu 10 s (SWR056) permettent aussi un retour explicite en mise en service. L’acquisition reste opérationnelle dans tous les modes.
 verification: |
-  TST032 ; aucun essai matériel/runtime revendiqué.
+  TST032, TST042 ; aucun essai matériel/runtime revendiqué.

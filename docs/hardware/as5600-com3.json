@@ -126,8 +126,8 @@
       "id": "as5600",
       "interface": "I2C0, 100 kHz",
       "pins": "SDA GPIO21, SCL GPIO22, DIR to GND, common ground",
-      "constraints": "Seven-bit address 0x36; STATUS and RAW ANGLE read together; 3.3 V pull-up domain; verify actual breakout and wiring",
-      "source": "docs/suivi-poc/etape-04-materiel.md; testbench/as5600_onboard/main/onboard_sdk.c"
+      "constraints": "Seven-bit address 0x36; STATUS and RAW ANGLE read together; 3.3 V pull-up domain; verify actual breakout and wiring; AS5600 supplied at 3.3 V as declared by the user (U10, 2026-12-14), so the AGC range is 0-128; VDD3V3-VDD5V link on the breakout unverified",
+      "source": "docs/suivi-poc/etape-04-materiel.md; testbench/as5600_onboard/main/onboard_sdk.c; docs/sources/instructions-complementaires.md (U10)"
     },
     {
       "id": "service-uart",

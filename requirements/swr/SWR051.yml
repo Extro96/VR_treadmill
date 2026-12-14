@@ -12,15 +12,15 @@ header: |
 level: '1.50'
 links:
 - REQ026: sb3L0daV1cZOE8qfx8ZQUwFUQK9l_mIZFn-gwh_qitE=
-- REQ028: oZUJBA2JLKR8OtXHngYuA2axwwTH7HjoGrx8HQl-JOk=
+- REQ028: A35DvldbGTq9xdv3fdXVN264JGTlCFMgFLCCEO4cbXs=
 normative: true
 phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
+  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
 status: solution_proposee_a_valider
 text: |
-  L’onglet Driver affiche l’adresse de l’abonné UDP actif, la génération courante du profil, la dernière génération acquittée et son verdict, par exemple « profil 8 en attente : joueur en mouvement ». Ces informations proviennent des acquittements UA01 et de l’abonnement ; elles ne demandent aucun autre échange.
+  L’onglet Driver affiche l’adresse de l’abonné UDP actif, l’état de la connexion TCP de configuration, la génération courante du profil, la dernière génération acquittée et son verdict, par exemple « profil 8 en attente : joueur en mouvement ». Ces informations proviennent de l’abonnement et des acquittements PACK ; elles ne demandent aucun autre échange.
 verification: |
   TST035 ; aucun essai matériel/runtime revendiqué.

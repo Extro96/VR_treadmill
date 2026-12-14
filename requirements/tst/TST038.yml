@@ -8,11 +8,11 @@ doc:
   ref: TST - méthodes spécifiées, non exécutées
   title: Vérifications prévues
 header: |
-  Canal de configuration sur UDP
+  Canal de configuration TCP
 level: 1.37
 links:
-- SWR049: AW-GzOsfeO2pD053ozTZ4mdwXyItdjtE-sDxQOf4PEk=
-- SWR050: PZUUDyy41KpMjtUx1uS-J62t92-f7LCMJcEI9nYWhAg=
+- SWR049: 1PMlRIVI2ojJqm-emHM7WX0qI64kCXgQTRVF-LfNhjY=
+- SWR050: HEwz-RDnhyrOWSp_z7HFUKfLLuTNWTZndT-J4ELJ4hY=
 normative: true
 phase: hub_configuration
 ref: ''
@@ -21,6 +21,6 @@ source: |
   docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
 status: specifie_non_execute
 text: |
-  Vecteurs binaires UD02, UP01 et UA01 valides et invalides (taille, signature, CRC, session, génération). Pertes simulées de UP01 et UA01, doublons, génération ancienne, redémarrage de l’ESP32 et changement de session : le driver converge vers la génération courante sans rattrapage. Firmware UD01 seul : le driver garde ses valeurs locales.
+  Vecteurs binaires PROF, PACK et PING valides et invalides (taille, signature, CRC, session, génération). Client d’une autre adresse que l’abonné : refusé. Coupure réseau, silence de plus de 3 s, redémarrage de l’ESP32 (nouveau boot_id) et redémarrage de SteamVR : reconnexion et réception du profil courant sans action. Écriture du profil pendant une connexion établie : PROF reçu et acquitté. Firmware sans port 8083 : le driver garde ses valeurs locales. Flux UD01 et acquisition inchangés pendant ces essais.
 verification: |
   Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

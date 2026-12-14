@@ -8,11 +8,11 @@ doc:
   ref: TST - méthodes spécifiées, non exécutées
   title: Vérifications prévues
 header: |
-  Transmission des identifiants depuis un téléphone
+  Mise en service sans application
 level: 1.39
 links:
-- SWR052: lsXUUUQLCtqT2JSdfJ5n1lme29ZPzwDKIyZVIl-dOxc=
-- SWR053: agItRWj2tC-J7oV2dEk5I8vxZ-xPUlHHqFsPC5ikSH8=
+- SWR052: Z9Tr5uIchYmlRM6wIOBVuGPBe82qKV9AKAgyZxsTQRQ=
+- SWR053: vZ4DTHZfve6WdrMiAXl8lrQRfDvEq2c8luTUrjHis4Q=
 normative: true
 phase: hub_configuration
 ref: ''
@@ -21,6 +21,6 @@ source: |
   docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
 status: specifie_non_execute
 text: |
-  Android et iOS avec l’application ESP BLE Provisioning : découverte, mauvais code de preuve refusé, mauvais mot de passe signalé, succès puis Bluetooth libéré (mémoire relevée avant et après). BLE et AP captif actifs ensemble : le premier succès arrête l’autre. Taille de l’application et table de partitions mesurées sur build. WPS, si retenu : succès avec la box de l’utilisateur et expiration après 2 min.
+  Avec un téléphone Android et un iPhone sans application ajoutée : raccordement complet par le portail captif. WPS avec la box de l’utilisateur : succès par appui court sur le bouton, expiration après 2 min, échec signalé par la LED, comportement de l’AP pendant la fenêtre. Vérifier sur le build l’absence de pile Bluetooth et de composant de provisionnement.
 verification: |
   Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

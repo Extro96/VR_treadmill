@@ -8,19 +8,19 @@ doc:
   ref: SWR - propositions de réalisation du 22 novembre 2026
   title: Spécifications logicielles
 header: |
-  Canal de configuration ESP32 → driver
+  Canal de configuration TCP
 level: 1.48
 links:
 - REQ006: iYB5GOZZ8Si8OIWR7237n3dSg4JyzH0VIOfkKVXbpvs=
-- REQ028: oZUJBA2JLKR8OtXHngYuA2axwwTH7HjoGrx8HQl-JOk=
+- REQ028: A35DvldbGTq9xdv3fdXVN264JGTlCFMgFLCCEO4cbXs=
 normative: true
 phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
+  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
 status: solution_proposee_a_valider
 text: |
-  Proposition D-24 à valider. Sur le port UDP 8082 et la socket existante : UD02 reprend UD01 avec la génération du profil (non nulle, incrémentée à chaque écriture) à la place du champ réservé ; UP01 porte le profil complet à taille fixe (schéma, session, génération, valeurs à largeur fixe, CRC-32) ; UA01 acquitte (session, génération, verdict APPLIQUE, REFUSE_BORNES, DIFFERE_EN_MOUVEMENT ou SCHEMA_INCONNU). L’ESP32 pousse UP01 à l’acceptation d’un abonné et après chaque écriture, le répète toutes les 200 ms jusqu’à l’acquittement, 10 fois au plus, puis à chaque renouvellement d’abonnement. Un écart entre la génération de UD02 et celle appliquée déclenche une nouvelle demande. Une autre session ou une génération plus ancienne est ignorée. Toute évolution suit D-03 : version et revue des tests.
+  Détail D-24 à valider. L’ESP32 écoute en TCP 8083, en station seulement, et accepte un seul client, provenant de l’adresse de l’abonné US01 courant. Le driver ouvre la connexion dès la première trame UD01 valide et la rouvre après 1 s, 2 s puis toutes les 5 s en cas d’échec. Messages binaires à taille fixe, décodés champ par champ, en-tête TC01 avec type, longueur et session UDP : PROF (ESP32 → PC : schéma, génération non nulle incrémentée à chaque écriture, valeurs à largeur fixe, CRC-32), PACK (PC → ESP32 : génération et verdict APPLIQUE, DIFFERE_EN_MOUVEMENT, REFUSE_BORNES ou SCHEMA_INCONNU ; un profil différé reçoit un second PACK à son application), PING (PC → ESP32 chaque seconde ; fermeture après 3 s de silence). L’ESP32 envoie PROF à l’acceptation puis après chaque écriture. Un nouveau boot_id ferme la connexion. Le flux UD01 reste en UDP et inchangé ; une perte du lien TCP n’arrête ni le flux ni le mouvement. Côté ESP32, sockets non bloquantes dans le service réseau existant, tampons statiques de 128 octets, deux sockets lwIP ajoutées à l’inventaire D-09. Une connexion ouverte par l’ESP32 vers un serveur du driver est écartée à cause du pare-feu Windows. Toute évolution suit D-03.
 verification: |
   TST038 ; aucun essai matériel/runtime revendiqué.

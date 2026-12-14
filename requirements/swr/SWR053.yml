@@ -8,18 +8,18 @@ doc:
   ref: SWR - propositions de réalisation du 22 novembre 2026
   title: Spécifications logicielles
 header: |
-  Raccordement WPS optionnel
+  Aucune application requise
 level: 1.52
 links:
-- REQ029: l3ertrXAumsLA-JQLYjmu1pkJJCfgpejfKG3tAOgAK0=
+- REQ029: uOPLNO3h1evDgzD9iU62AmGWaF871eEPwLkG1WnS-Ys=
 normative: true
 phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09
+  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09
 status: solution_proposee_a_valider
 text: |
-  Option à confirmer. En mise en service, le hub propose une session WPS bouton-poussoir de 2 min et affiche son résultat ; aucun code PIN n’est proposé. Les identifiants obtenus suivent SWR041. La compatibilité en AP+STA et avec le routeur de l’utilisateur est à vérifier ; en cas d’échec, l’option est retirée sans effet sur les autres chemins.
+  Chaque chemin de mise en service doit fonctionner avec les seules fonctions intégrées du téléphone ou du PC (navigateur, réglages Wi-Fi) et de la box (bouton WPS). Le provisionnement BLE Espressif, SmartConfig/ESP-Touch, Web Bluetooth et une application maison sont exclus (U10). Wi-Fi Easy Connect (DPP) est noté pour plus tard, faute de prise en charge iOS. Aucune pile Bluetooth n’est embarquée.
 verification: |
   TST040 ; aucun essai matériel/runtime revendiqué.

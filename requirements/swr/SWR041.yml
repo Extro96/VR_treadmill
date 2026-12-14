@@ -11,14 +11,14 @@ header: |
   Saisie et essai des identifiants
 level: '1.40'
 links:
-- REQ024: NWwGecpZdX-DakuXaEVO28h577dpp2t1Itcrbz_ySCE=
+- REQ024: Rzeowr3UqDzacXc49TpegojKAqmh9bU-If0RBfM149c=
 - REQ026: sb3L0daV1cZOE8qfx8ZQUwFUQK9l_mIZFn-gwh_qitE=
 normative: true
 phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09
+  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09
 status: solution_proposee_a_valider
 text: |
   Le hub propose un balayage borné à 16 réseaux triés par puissance, sans BSSID ni secret. Les identifiants saisis sont essayés en AP+STA pendant 20 s au plus ; la page reçoit un résultat explicite : connecté avec adresse IP et nom mDNS, mot de passe refusé, réseau introuvable, pas d’adresse DHCP. Ils ne sont enregistrés qu’après obtention d’une adresse. En cas de succès, l’adresse reste affichée tant que l’AP est ouvert. mDNS est proposé sous réserve de son inventaire D-09 ; à défaut, l’adresse est annoncée sur la page et la console série.

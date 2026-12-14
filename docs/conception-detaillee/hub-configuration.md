@@ -2,15 +2,16 @@
 
 Version de travail du 14 décembre 2026. **Documentation uniquement : aucun
 firmware, page ou driver n’est modifié par ce lot.** Les exigences
-correspondantes sont REQ024 à REQ029, SWR038 à SWR053 et TST032 à TST040
+correspondantes sont REQ024 à REQ031, SWR038 à SWR056 et TST032 à TST042
 dans `requirements/`. Les valeurs chiffrées ci-dessous sont des propositions
 à qualifier, pas des performances acquises.
 
 Source : demandes d’Extro du 14 décembre 2026, consignées en U08 et U09 dans
-[instructions complémentaires](../sources/instructions-complementaires.md).
-La répartition des réglages entre l’ESP32 et le driver (section 6) est une
-proposition argumentée : Extro n’a pas encore tranché (D-24 dans
-[décisions](../decisions.md)).
+[instructions complémentaires](../sources/instructions-complementaires.md),
+puis arbitrages d’Extro du même jour (U10) : AP ouvert, bouton de 10 s, LED
+RGB adressable, aucune application, AS5600 alimenté en 3,3 V, canal de
+configuration en TCP. La répartition des réglages (section 6, D-24) est
+validée comme premier jet ; son détail reste à valider.
 
 ## 1. Point de départ
 
@@ -58,8 +59,8 @@ REQ021 : l’ESP32 est client du routeur de l’utilisateur.
 
 - **Entrée en AP** : pas d’identifiants ; ou aucune adresse IP 60 s après le
   démarrage ; ou 5 min sans adresse après une perte de lien ; ou action
-  explicite depuis le hub ou appui long sur un bouton (point ouvert, voir
-  §9). Une coupure courte du routeur ne doit pas faire basculer en AP : le
+  explicite depuis le hub ; ou bouton maintenu 10 s (§8). Une coupure
+  courte du routeur ne doit pas faire basculer en AP : le
   cycle de reconnexion de SWR032 reste prioritaire pendant 5 min.
 - **Routeur redémarré après l’ESP32** (coupure secteur) : en AP sans client
   connecté, l’ESP32 réessaie les identifiants enregistrés toutes les 5 min.
@@ -68,10 +69,13 @@ REQ021 : l’ESP32 est client du routeur de l’utilisateur.
 - **SSID** `TreadmillVR-XXXX` (4 derniers chiffres hexadécimaux de la MAC),
   canal 1 par défaut, 2 clients au plus, adresse 192.168.4.1/24, serveur
   DHCP du SDK sans passerelle annoncée vers Internet.
-- **Sécurité de l’AP** : proposition par défaut, AP ouvert limité à la mise
-  en service, car c’est ce que les téléphones gèrent le mieux avec un
-  portail captif. Alternative : WPA2 avec un mot de passe choisi par
-  l’utilisateur dans le hub et conservé en NVS. Décision à prendre (§9).
+- **Sécurité de l’AP** : **AP ouvert** (décision U10). C’est ce que les
+  téléphones gèrent le mieux avec un portail captif. Conséquences
+  acceptées : pendant la mise en service, toute personne à portée peut
+  rejoindre l’AP et voir le hub ; le mot de passe saisi transite en clair
+  sur la radio de l’AP. Garde-fous : l’AP n’existe qu’en mise en service,
+  2 clients au plus, fermeture 30 s après un raccordement réussi, et le hub
+  ne renvoie jamais le mot de passe enregistré.
 - **Essai des identifiants** : le formulaire envoie SSID et mot de passe ;
   l’ESP32 passe en AP+STA, tente la connexion pendant 20 s au plus et
   renvoie à la page un résultat explicite : connecté avec l’adresse IP et le
@@ -115,64 +119,46 @@ Limite connue : une adresse HTTPS saisie à la main ne peut pas être
 redirigée. La page de mise en service doit rappeler l’adresse
 `http://192.168.4.1/`.
 
-## 4. Transmission des identifiants depuis un téléphone
+## 4. Transmission des identifiants sans application
 
-Extro demande aussi une connexion « comme un Chromecast ou un aspirateur
-connecté » : le téléphone transmet les secrets du réseau sans que
-l’utilisateur tape l’adresse de l’ESP32. Ces produits utilisent presque tous
-une application qui parle à l’appareil en Bluetooth Low Energy, parfois par
-un point d’accès temporaire. Les options étudiées :
+Extro demande une connexion « comme un Chromecast ou un aspirateur
+connecté », puis précise (U10) qu’il ne veut pas dépendre d’une
+application, encore moins d’une application tierce. Ces produits passent
+presque tous par leur application et le Bluetooth ; ce chemin est donc
+écarté. Restent les mécanismes que les téléphones et les box offrent sans
+rien installer :
 
-| Option | Expérience utilisateur | Sécurité | Coût sur l’ESP32 | Proposition |
-| --- | --- | --- | --- | --- |
-| Portail captif (§2, §3) | Rejoindre `TreadmillVR-XXXX`, la page s’ouvre, choisir le réseau | AP ouvert ou WPA2 (§9) | Faible, déjà spécifié | Mode universel, toujours présent |
-| Provisionnement BLE Espressif (`espressif/network_provisioning`) avec l’application officielle *ESP BLE Provisioning* (Android, iOS) | Ouvrir l’application, l’appareil est trouvé, choisir le réseau, saisir le mot de passe : proche d’un Chromecast | Canal chiffré, sécurité 2 (SRP6a) avec code de preuve de possession | Pile BLE : flash et RAM importantes, partition d’application à agrandir | **Recommandé** en complément du portail |
-| WPS bouton-poussoir (`esp_wifi_wps`) | Appuyer sur le bouton WPS de la box puis lancer l’appairage depuis le hub ou le bouton de la carte | Celle du WPS PBC, fenêtre de 2 min | Faible, dans la pile Wi-Fi | Optionnel, à confirmer sur la Livebox |
-| SmartConfig / ESP-Touch | Le téléphone, déjà sur le Wi-Fi, diffuse les secrets codés | ESP-Touch v1 non chiffré ; fiabilité variable selon téléphones et routeurs | Faible | Écarté |
-| Wi-Fi Easy Connect (DPP, QR code) | Scanner un QR code depuis les réglages Android | Bonne | Modéré | Écarté : pas d’iOS, QR à imprimer par appareil |
-| Application maison | Sur mesure | À concevoir | Selon protocole | Écarté pour le POC : une application à maintenir sur deux plateformes |
+| Option | Expérience utilisateur | Application requise | Proposition |
+| --- | --- | --- | --- |
+| Portail captif (§2, §3) | Rejoindre `TreadmillVR-XXXX`, la page s’ouvre, choisir le réseau, saisir le mot de passe | Aucune : navigateur et réglages Wi-Fi du téléphone | **Chemin principal**, toujours présent |
+| WPS bouton-poussoir (`esp_wifi_wps`, PBC) | Appuyer sur le bouton WPS de la box puis appuyer brièvement sur le bouton du tapis : aucune saisie | Aucune | **Retenu en complément** : c’est le seul chemin sans saisie du mot de passe |
+| Wi-Fi Easy Connect (DPP) | Scanner un QR code depuis les réglages Wi-Fi d’Android | Aucune sur Android, non pris en charge par iOS | Écarté pour l’instant : pas d’iOS, QR à imprimer par appareil |
+| Provisionnement BLE Espressif | Application *ESP BLE Provisioning* | Oui, tierce | Écarté (U10) |
+| SmartConfig / ESP-Touch | Application ESP-Touch | Oui, tierce ; v1 non chiffré | Écarté |
+| Web Bluetooth depuis une page | Page web hébergée en HTTPS | Non, mais Chrome uniquement, pas d’iOS, page Internet à maintenir | Écarté |
+| Application maison | Sur mesure | Oui | Écarté (U10) |
 
-### Provisionnement BLE proposé
+### WPS bouton-poussoir
 
-- **Quand** : seulement en mise en service, c’est-à-dire dans les mêmes cas
-  qu’AP_SETUP (§2). Le BLE et l’AP captif sont actifs ensemble ; le premier
-  qui réussit l’emporte, l’autre est arrêté.
-- **Composant** : `espressif/network_provisioning`, qui remplace
-  `wifi_provisioning` retiré d’ESP-IDF 6.0, avec la pile NimBLE. Sa version
-  est épinglée dans le manifeste. Il entre dans l’inventaire D-09 comme
-  composant SDK (allocations internes admises, qualifiées) ; il n’autorise
-  aucune allocation dans notre code.
-- **Sécurité** : sécurité 2 (SRP6a + AES-GCM). Le code de preuve de
-  possession est propre à chaque appareil : généré au premier démarrage,
-  stocké en NVS, affiché sur la console série et imprimable sur une
-  étiquette. Le hub peut l’afficher en mode station, à un client déjà sur
-  le réseau. Les sécurités 0 et 1 restent désactivées.
-- **Nom BLE** : `TreadmillVR-XXXX`, le même que le SSID de l’AP.
-- **Résultat** : l’application reçoit l’état de connexion (succès, mot de
-  passe refusé, réseau introuvable). En cas de succès, les identifiants
-  suivent le même chemin que le portail : enregistrés en NVS seulement après
-  obtention d’une adresse IP.
-- **Fin** : après succès, le gestionnaire de provisionnement est arrêté et la
-  mémoire du contrôleur Bluetooth est libérée jusqu’au redémarrage. Le BLE
-  n’est donc jamais actif pendant le jeu et ne partage pas la radio avec le
-  flux UDP. Revenir en provisionnement demande un redémarrage en mode mise
-  en service.
-- **Mémoire et flash** : la partition d’application actuelle (1 Mio, environ
-  826 Ko occupés) ne suffira probablement pas avec NimBLE et le hub. La flash
-  de 4 Mio permet une table de partitions avec une application plus grande ;
-  ce changement touche la procédure de flash APP-only et doit être décidé
-  et qualifié séparément. La taille réelle sera mesurée sur un build, pas
-  estimée.
-- **Repli** : si le BLE est refusé (place, mémoire, décision), le portail
-  captif reste le chemin complet ; le reste de la spécification n’en dépend
-  pas.
-
-### WPS optionnel
-
-Le hub en mode AP propose « Connexion par bouton WPS » : l’ESP32 lance une
-session WPS PBC de 2 min et affiche le résultat. Aucun code PIN n’est
-proposé. La compatibilité de WPS en mode AP+STA et sur la Livebox est à
-vérifier ; en cas d’échec, l’option est retirée sans effet sur le reste.
+- **Déclenchement** : appui court de 1 à 3 s sur le bouton du tapis (§8),
+  ou bouton « Connexion WPS » du hub en mise en service.
+- **Fenêtre** : 2 min, signalée par la LED (§8). L’utilisateur appuie sur
+  le bouton WPS de sa box pendant cette fenêtre, avant ou après.
+- **Résultat** : succès, échec, expiration ou plusieurs box en WPS en même
+  temps (refus de sécurité de PBC). Les identifiants obtenus suivent le même
+  chemin que le portail : enregistrés en NVS seulement après obtention
+  d’une adresse IP. Le résultat est visible sur la LED et, si un client est
+  connecté au portail, dans le hub.
+- **Mode** : WPS fonctionne en station. Si l’AP de mise en service est
+  ouvert, il est suspendu pendant la fenêtre WPS si le SDK ne permet pas
+  WPS en AP+STA ; ce point est à vérifier sur la version épinglée.
+- **Code PIN** : non proposé (faible sécurité, saisie nécessaire).
+- **Limites** : certaines box ont WPS désactivé par défaut ou le désactivent
+  après un délai ; WPS ne fonctionne pas avec WPA3 seul. Le portail captif
+  reste alors le chemin complet. La compatibilité avec la Livebox d’Extro
+  est à vérifier.
+- **Coût** : faible, dans la pile Wi-Fi du SDK ; aucune pile Bluetooth et
+  aucun agrandissement de la partition d’application ne sont nécessaires.
 
 ## 5. Hub de configuration et de tests
 
@@ -188,8 +174,8 @@ bornées, acquisition indépendante de HTTP.
 | Aimant | Test de compatibilité et de position (§7) | `POST /api/magnet/start`, `GET /api/magnet` |
 | Tapis | Direction de montage, diamètre du rouleau | `GET`/`POST /api/profile` |
 | Jeu | Gain du stick, injection maximale, sprint | `GET`/`POST /api/profile` |
-| Driver | Abonné UDP actif, génération de profil reçue et appliquée par le driver (§6) | `GET /api/driver` |
-| Système | Version du firmware, `boot_id`, mémoire, redémarrage, réinitialisation | `GET /api/system`, `POST /api/system/reboot`, `POST /api/system/reset` |
+| Driver | Abonné UDP et connexion TCP de configuration, génération de profil reçue et appliquée par le driver (§6) | `GET /api/driver` |
+| Système | Version du firmware, `boot_id`, mémoire, état de la LED, luminosité, redémarrage, réinitialisation | `GET /api/system`, `POST /api/system/reboot`, `POST /api/system/reset` |
 
 Règles communes :
 
@@ -253,33 +239,57 @@ La vitesse est convertie en profondeur de stick par le driver ; seule la
 valeur de configuration voyage. L’ESP32 ne calcule pas l’injection et ne
 connaît pas la manette.
 
-### Canal dédié proposé
+### Canal dédié en TCP
 
-Le flux temps réel `UD01` est un contrat binaire fixe de 52 octets. Y
-mélanger la configuration casserait cette taille fixe. Le canal proposé
-réutilise la même socket et le même port 8082, avec des messages distincts
-par leur signature :
+Extro demande un lien TCP pour garantir l’envoi et la réception (U10), et
+se demande si l’ESP32 peut l’ouvrir ponctuellement, à sa demande.
 
-| Message | Sens | Contenu |
-| --- | --- | --- |
-| `UD02` | ESP32 → PC, 100 Hz | `UD01` dont le champ réservé devient la **génération du profil** (entier non nul, incrémenté à chaque écriture) |
-| `UP01` | ESP32 → PC | Profil complet : version de schéma, `session`, génération, valeurs à largeur fixe, CRC-32. Taille fixe, une trame |
-| `UA01` | PC → ESP32 | Acquittement : `session`, génération reçue, verdict (`APPLIQUE`, `REFUSE_BORNES`, `DIFFERE_EN_MOUVEMENT`, `SCHEMA_INCONNU`) |
+**Réponse : c’est possible, mais je recommande l’inverse.** L’ESP32 connaît
+l’adresse du PC grâce à l’abonnement `US01` ; il pourrait donc se connecter
+à un port TCP ouvert par le driver. Cela impose au driver d’écouter en
+serveur dans vrserver. Le pare-feu Windows bloque par défaut les connexions
+entrantes vers un programme : il faudrait une règle ou accepter une invite
+au premier lancement, et le réseau doit être classé « privé ». C’est la
+première chose qui casse chez un utilisateur. À l’inverse, une connexion
+**sortante** du PC vers l’ESP32 passe sans réglage.
 
-Déroulement : à l’acceptation d’un nouvel abonné `US01`, et après chaque
-écriture du profil, l’ESP32 pousse `UP01`. Il le répète toutes les 200 ms
-jusqu’à l’acquittement de la génération courante, 10 fois au plus, puis à
-chaque renouvellement d’abonnement. Le driver compare la génération lue
-dans chaque `UD02` à celle qu’il a appliquée ; un écart signale une trame
-`UP01` perdue et déclenche une nouvelle demande. Un `UP01` d’une autre
-session ou d’une génération plus ancienne est ignoré. Cela répond à
-« l’ESP32 pousse les réglages dès les premiers échanges » et tolère les
-pertes UDP sans file ni rattrapage.
+Proposition : le driver ouvre une connexion TCP vers l’ESP32 et la garde
+ouverte ; l’ESP32 y pousse le profil **quand il veut**. Pour l’utilisateur
+et pour le firmware, c’est équivalent à un envoi à la demande de l’ESP32,
+sans serveur côté PC.
 
-Alternative écartée : le driver lit `GET /api/profile` en HTTP. C’est plus
-simple côté ESP32 mais impose un client HTTP dans le driver, dépend des trois
-sessions HTTP déjà sensibles (troncatures du 10 décembre) et n’avertit pas
-d’un changement sans interrogation régulière.
+| Élément | Proposition |
+| --- | --- |
+| Port | TCP 8083 sur l’ESP32, en station seulement |
+| Clients | Un seul, et seulement depuis l’adresse IP de l’abonné `US01` courant ; un autre client est refusé |
+| Ouverture | Par le driver, dès la première trame `UD01` valide ; nouvel essai après 1 s, puis 2 s, puis toutes les 5 s en cas d’échec |
+| Messages | Binaires, taille fixe, champs décodés un par un. En-tête `TC01`, type, longueur, `session` du flux UDP |
+| `PROF` (ESP32 → PC) | Profil complet : version de schéma, génération (non nulle, incrémentée à chaque écriture), valeurs à largeur fixe, CRC-32 du profil |
+| `PACK` (PC → ESP32) | Acquittement d’une génération : `APPLIQUE`, `DIFFERE_EN_MOUVEMENT`, `REFUSE_BORNES` ou `SCHEMA_INCONNU`. Un profil différé reçoit un second `PACK` quand il est appliqué |
+| `PING` (PC → ESP32) | Chaque seconde ; l’ESP32 ferme la connexion après 3 s de silence, comme l’abonnement UDP de D-21 |
+| Envoi | À l’acceptation de la connexion, puis après chaque écriture du profil |
+| Changement de session | Un nouveau `boot_id` de l’ESP32 ferme la connexion ; le driver la rouvre et reçoit le profil courant |
+
+TCP garantit que les octets arrivent dans l’ordre ou que la connexion
+tombe. Il ne garantit pas que le driver a **appliqué** le profil : c’est le
+rôle de `PACK`. Le CRC protège contre une incohérence entre la version
+stockée et la version lue, pas contre le transport.
+
+Le flux temps réel `UD01` reste en UDP et inchangé : TCP retransmet et
+retarde, ce qui est bon pour un réglage et mauvais pour une mesure qui
+doit être fraîche (D-21). Une perte du lien TCP n’arrête pas le flux UDP
+ni le mouvement : le driver garde son dernier profil valide.
+
+Côté ESP32, le service réseau existant gère la socket d’écoute et la
+socket client en mode non bloquant, avec des tampons statiques de 128
+octets. Deux sockets lwIP s’ajoutent à l’inventaire D-09. Le service ne
+touche ni le bus I²C ni le flux de mesure.
+
+Alternatives écartées : messages de configuration sur UDP avec
+acquittement et répétitions (premier jet, remplacé à la demande d’Extro) ;
+connexion ouverte par l’ESP32 vers un serveur du driver (pare-feu) ;
+lecture HTTP `GET /api/profile` par le driver (client HTTP dans le driver,
+trois sessions HTTP déjà sensibles, pas de notification de changement).
 
 ### Règles de sécurité côté driver
 
@@ -294,7 +304,7 @@ d’un changement sans interrogation régulière.
 - Tant qu’aucun profil valide n’a été reçu pour la session courante, le
   driver utilise les valeurs de `steamvr.vrsettings` ; avec les valeurs par
   défaut du dépôt (gain nul), l’injection reste nulle. Un firmware sans le
-  canal (`UD01`) reste donc compatible.
+  port TCP 8083 reste donc compatible.
 - `injection_enabled` reste local au PC : l’ESP32 ne peut pas activer
   l’injection à distance.
 - L’arrêt D-21 reste prioritaire sur toute configuration.
@@ -327,9 +337,10 @@ plage.
 La tâche d’acquisition reste seule propriétaire du bus I²C. Une lecture
 supplémentaire de AGC et MAGNITUDE (3 octets) est planifiée par elle, à
 10 Hz au plus, dans un créneau qui ne retarde pas la lecture d’angle
-suivante. Son échec n’invalide pas l’angle ; il est compté à part. Le mode
-d’alimentation (3,3 V ou 5 V) fixe le maximum de l’AGC : il fait partie du
-contrat matériel de la carte, à relever.
+suivante. Son échec n’invalide pas l’angle ; il est compté à part. L’AS5600
+est alimenté en 3,3 V (déclaration d’Extro, U10) : le maximum de l’AGC
+vaut donc 128. En 3,3 V, la fiche technique demande de relier VDD3V3 à
+VDD5V ; le câblage du breakout reste à vérifier sur la carte.
 
 ### Déroulement du test
 
@@ -342,17 +353,17 @@ contrat matériel de la carte, à relever.
    16 bits).
 4. Le verdict s’affiche avec un conseil.
 
-### Verdict proposé (seuils en pourcentage du maximum de l’AGC, à calibrer)
+### Verdict proposé (seuils en pourcentage du maximum de l’AGC, soit 128 en 3,3 V, à calibrer)
 
 | Verdict | Condition sur tout le tour | Conseil affiché |
 | --- | --- | --- |
 | Absent | MD absent sur au moins un échantillon | Vérifier la présence et l’aimantation diamétrale |
-| Trop faible | ML vu, ou AGC max > 90 % | Rapprocher l’aimant ou en prendre un plus puissant |
-| Trop fort | MH vu, ou AGC min < 10 % | Éloigner l’aimant ou en prendre un moins puissant |
-| Limite | AGC entre 10 et 25 % ou entre 75 et 90 % | Fonctionne, faible marge : ajuster la distance |
+| Trop faible | ML vu, ou AGC max > 90 % (115) | Rapprocher l’aimant ou en prendre un plus puissant |
+| Trop fort | MH vu, ou AGC min < 10 % (13) | Éloigner l’aimant ou en prendre un moins puissant |
+| Limite | AGC entre 10 et 25 % (13–32) ou entre 75 et 90 % (96–115) | Fonctionne, faible marge : ajuster la distance |
 | Décentré | Écart de MAGNITUDE sur le tour > 15 % de sa moyenne | Recentrer l’aimant sur l’axe ou corriger son inclinaison |
 | Incomplet | Les 16 secteurs n’ont pas été vus | Faire un tour complet de plus |
-| Compatible | Aucun des cas ci-dessus, AGC entre 25 et 75 % | Aimant compatible et bien placé |
+| Compatible | Aucun des cas ci-dessus, AGC entre 25 et 75 % (32–96) | Aimant compatible et bien placé |
 
 « Compatible » répond à la question de l’utilisateur : l’aimant donne un
 champ dans la plage du capteur, à cette distance, sur tout le tour, avec une
@@ -360,11 +371,88 @@ marge de réglage. Les seuils de 10, 25, 75, 90 et 15 % sont des valeurs de
 départ ; ils doivent être calibrés sur le banc avec au moins trois aimants
 ou entrefers connus avant d’être considérés comme fiables.
 
-## 8. Stockage persistant et mémoire
+## 8. Bouton et LED d’état
+
+Décision U10 : un bouton maintenu 10 s force le retour en point d’accès ;
+une LED RGB adressable, à ajouter au montage, indique l’état du module en
+permanence et sert au débogage.
+
+### Bouton
+
+| Appui | Effet |
+| --- | --- |
+| Court, 1 à 3 s | Lance une fenêtre WPS de 2 min (§4) |
+| Maintenu, de 3 à 10 s | Compte à rebours visible sur la LED ; relâcher annule |
+| Maintenu 10 s | Efface les identifiants Wi-Fi, conserve les profils tapis et jeu, redémarre en mise en service (AP_SETUP) |
+
+- **Broche** : un bouton dédié vers la masse avec pull-up interne est
+  recommandé. Le bouton BOOT (GPIO0) de la carte peut servir, à condition
+  d’être appuyé seulement après le démarrage : maintenu à la mise sous
+  tension, il fait entrer l’ESP32 en mode de téléchargement ROM. La broche
+  est fixée dans le contrat matériel de la carte.
+- **Lecture** : échantillonnée toutes les 10 ms par la tâche de service
+  existante, anti-rebond de 50 ms, sans interruption ni nouvelle tâche.
+- **Sûreté** : l’effacement n’agit que sur l’enregistrement des
+  identifiants (§9), par écriture atomique. Il ne touche jamais au reste de
+  la NVS.
+
+### LED RGB adressable
+
+- **Composant proposé** : une LED WS2812B ou SK6812 (un fil de données),
+  pilotée par le périphérique RMT d’ESP-IDF avec l’encodeur d’octets du
+  SDK. Trame statique de 3 octets. Le composant `espressif/led_strip`
+  n’est pas utilisé, pour rester dans le périmètre SDK de D-09. Le RMT
+  génère la trame en matériel : pas d’attente active ni de lecture I²C
+  retardée.
+- **Électrique** : alimentée en 5 V, une WS2812B attend un niveau haut d’au
+  moins 0,7 × VDD, soit 3,5 V, au-dessus des 3,3 V de l’ESP32. Choisir une
+  LED spécifiée pour 3,3 V, l’alimenter en 3,3 V si sa fiche le permet, ou
+  ajouter un adaptateur de niveau. Prévoir une résistance série sur la
+  donnée et un condensateur de découplage.
+- **Luminosité** : plafonnée à 25 % par défaut, réglable dans le hub
+  (onglet Système), extinction possible hors défaut.
+- **Mise à jour** : la tâche de service calcule l’état affiché et l’envoie
+  au RMT au plus à 50 Hz. Les motifs sont décrits par une table constante
+  en flash.
+- **Lisibilité** : chaque état combine une couleur et un rythme distincts,
+  pour rester lisible par une personne qui distingue mal les couleurs. Le
+  hub affiche le nom et le code de l’état courant, et la console série le
+  journalise à chaque changement.
+
+### Séquences proposées
+
+Un seul état est affiché, le plus prioritaire. Priorité 1 = la plus haute.
+
+| Priorité | État | Couleur | Rythme |
+| --- | --- | --- | --- |
+| 1 | Défaut fatal (NVS illisible, erreur SDK non récupérable) | Rouge | Fixe |
+| 2 | Bouton maintenu de 3 à 10 s | Violet | Clignotement qui accélère de 1 à 5 Hz |
+| 2 | Bouton maintenu 10 s, effacement en cours | Violet | Fixe 1 s puis redémarrage |
+| 3 | Capteur absent ou erreur I²C répétée | Rouge | 2 éclats brefs toutes les 2 s |
+| 4 | Aimant absent, trop faible ou trop fort (STATUS) | Orange | 2 éclats brefs toutes les 2 s |
+| 5 | Démarrage | Blanc | Fixe jusqu’au premier état réseau |
+| 6 | Mise en service, aucun client sur l’AP | Bleu | Respiration lente, 3 s |
+| 6 | Mise en service, client connecté au portail | Bleu | Respiration rapide, 1 s |
+| 6 | Fenêtre WPS ouverte | Cyan | Clignotement 2 Hz |
+| 6 | Essai d’identifiants en cours | Jaune | Clignotement 2 Hz |
+| 6 | Essai réussi | Vert | 3 éclats rapides |
+| 6 | Essai ou WPS échoué | Rouge | 3 éclats rapides, puis retour à l’état précédent |
+| 7 | Station, connexion au routeur en cours | Jaune | Clignotement 1 Hz |
+| 7 | Station connectée, aucun driver abonné | Vert | Fixe faible |
+| 7 | Driver abonné, profil appliqué | Vert | Fixe |
+| 7 | Driver abonné, profil en attente ou refusé | Vert | Fixe avec un éclat orange toutes les 2 s |
+| 7 | Rouleau en mouvement | Vert | Respiration dont le rythme suit la vitesse |
+| 8 | Test d’aimant en cours | Couleur du verdict instantané : vert, orange ou rouge | Fixe |
+
+Le motif de mouvement ne doit jamais masquer un défaut : les priorités 1
+à 4 l’emportent toujours. Les couleurs, rythmes et priorités sont des
+propositions à valider sur le montage réel.
+
+## 9. Stockage persistant et mémoire
 
 - Un espace NVS propre à l’application (`tvr_cfg`) contient quatre
   enregistrements versionnés avec CRC : identifiants Wi-Fi, profil tapis,
-  profil jeu, code de preuve de possession BLE. La persistance Wi-Fi du SDK reste désactivée
+  profil jeu, réglages de l’appareil (luminosité de la LED). La persistance Wi-Fi du SDK reste désactivée
   (`CONFIG_ESP_WIFI_NVS_ENABLED=n`) : notre code passe les identifiants au
   driver Wi-Fi au démarrage.
 - La NVS n’est jamais effacée automatiquement. Une NVS illisible donne un
@@ -374,31 +462,37 @@ ou entrefers connus avant d’être considérés comme fiables.
   chiffrement de la flash est un point ouvert.
 - Les identifiants compilés restent possibles pour les builds de banc ; ils
   ne sont utilisés que si la NVS ne contient aucun identifiant.
-- Mémoire, selon D-09 : DNS captif, tampons de corps POST, agrégats du test
-  aimant et profils sont statiques. Les composants SDK ajoutés (NVS, AP,
-  DHCP serveur, balayage, mDNS si retenu) sont inventoriés et qualifiés
+- Mémoire, selon D-09 : DNS captif, tampons de corps POST et TCP, agrégats
+  du test aimant, trame LED et profils sont statiques. Les composants SDK
+  ajoutés (NVS, AP, DHCP serveur, balayage, WPS, RMT, sockets TCP, mDNS si
+  retenu) sont inventoriés et qualifiés
   comme les autres. La taille de l’application (1 Mio) doit être revérifiée
   avec le hub complet.
 
-## 9. Points ouverts pour Extro
+## 10. Décisions et points ouverts
 
-1. **Répartition des réglages (D-24)** : valider la table du §6, en
-   particulier que le profil jeu vive dans l’ESP32 et soit poussé au
-   driver.
-2. **Sécurité de l’AP** : ouvert pendant la mise en service (proposé) ou
-   WPA2 avec mot de passe choisi.
-3. **Retour forcé en AP** : action du hub seulement, ou aussi appui long de
-   5 s sur le bouton BOOT (GPIO0) après le démarrage. GPIO0 est une broche
-   de démarrage : son usage doit être compatible avec la carte.
-4. **Délais de repli** : 60 s au démarrage et 5 min après une perte.
-5. **Découverte de l’ESP32 par le driver** : aujourd’hui `esp32_host` est
+Tranché par Extro le 14 décembre 2026 (U10) :
+
+- AP de mise en service **ouvert** ;
+- bouton maintenu **10 s** : retour en point d’accès ;
+- **LED RGB adressable** avec séquences de couleur et de clignotement ;
+- **aucune application**, encore moins tierce : BLE retiré, WPS retenu ;
+- **AS5600 en 3,3 V** : maximum de l’AGC à 128 ;
+- D-24 validée comme **premier jet**, avec un **canal de configuration en
+  TCP**.
+
+Encore ouverts :
+
+1. **Détail de D-24** : table du §6 et canal TCP ouvert par le driver
+   (recommandé) plutôt que par l’ESP32.
+2. **Délais de repli** : 60 s au démarrage et 5 min après une perte.
+3. **Broches** du bouton et de la LED, modèle de LED et adaptation de
+   niveau.
+4. **Séquences de la LED** : couleurs, rythmes et priorités du §8.
+5. **WPS** : compatibilité avec la Livebox et en AP+STA.
+6. **Découverte de l’ESP32 par le driver** : aujourd’hui `esp32_host` est
    saisi à la main. Une découverte mDNS ou par diffusion UDP éviterait cette
    étape ; elle n’est pas spécifiée ici.
-6. **Provisionnement BLE** : accepter le composant Espressif, l’application
-   officielle et l’agrandissement de la partition d’application qu’il
-   entraîne ; WPS en option ou non.
-7. **Alimentation de l’AS5600** (3,3 V ou 5 V) à relever pour le maximum
-   de l’AGC.
 
 ## Références
 
@@ -406,9 +500,8 @@ ou entrefers connus avant d’être considérés comme fiables.
   registres STATUS, AGC, MAGNITUDE, plage 30–90 mT, entrefer, excentrement.
 - [Exemple `captive_portal` d’ESP-IDF](https://sourcevu.sysprogs.com/espressif/examples/protocols/http_server/captive_portal/files/main/main.c) :
   DNS captif, redirection 302 et option DHCP 114.
-- [Migration du provisionnement dans ESP-IDF 6.0](https://docs.espressif.com/projects/esp-idf/en/v6.0/esp32/migration-guides/release-6.x/6.0/provisioning.html) :
-  `wifi_provisioning` remplacé par `espressif/network_provisioning`,
-  sécurités 0 et 1 désactivées par défaut.
-- [Provisionnement unifié Espressif](https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32/api-reference/provisioning/provisioning.html) :
-  transports BLE et SoftAP, sécurités et application ESP BLE Provisioning.
+- [Exemple `wps` d’ESP-IDF](https://sourcevu.sysprogs.com/espressif/examples/wifi/wps/files/main/wps.c) :
+  `esp_wifi_wps_enable` / `esp_wifi_wps_start` en mode PBC, en station.
+- [Pilote RMT d’ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/rmt.html) :
+  encodeur d’octets utilisé pour les LED adressables.
 - RFC 8910, *Captive-Portal Identification in DHCP and Router Advertisements*.

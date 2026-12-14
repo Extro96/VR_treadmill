@@ -16,9 +16,9 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 ; docs/conception-detaillee/hub-configuration.md §2
+  U08 ; U10 ; docs/conception-detaillee/hub-configuration.md §2
 status: impose
 text: |
-  Lorsque l’ESP32 n’est connecté à aucun réseau, il doit ouvrir un point d’accès Wi-Fi de mise en service qui permet de le configurer depuis un téléphone, une tablette ou un PC, sans câble ni outil de développement. Ce mode sert à la configuration : le fonctionnement nominal reste la station raccordée au routeur (REQ021).
+  Lorsque l’ESP32 n’est connecté à aucun réseau, ou à la demande explicite de l’utilisateur, il doit ouvrir un point d’accès Wi-Fi de mise en service qui permet de le configurer depuis un téléphone, une tablette ou un PC, sans câble ni outil de développement. Ce mode sert à la configuration : le fonctionnement nominal reste la station raccordée au routeur (REQ021). Le point d’accès est ouvert (U10).
 verification: |
   TST032, TST034 ; aucun essai matériel revendiqué.

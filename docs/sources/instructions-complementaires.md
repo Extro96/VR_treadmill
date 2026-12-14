@@ -97,5 +97,26 @@ Texte utilisateur exact, 14 décembre 2026 :
 
 > Sans oublier la connexion automatique à un réseau via transmission des secrets wifi comme on peut l'avoir sur des chromescasts ou des aspirateurs connectés
 
-Autorité produit : utilisateur pour le besoin (REQ029). Le choix du
-mécanisme (BLE Espressif recommandé, WPS optionnel) est une proposition.
+Autorité produit : utilisateur pour le besoin (REQ029). La première
+proposition de mécanisme (BLE Espressif) est remplacée après U10.
+
+## U10 — Arbitrages sur la PR 2
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> * D-24 : Très bon premier jet. Il faudrait peut-être mieux ouvrir un lien TCP afin de garantir l'envoi et la réception des données. Je ne sais pas si on peut l'ouvrir ponctuellement à la demande de l'ESP32.
+> * Point d'accès ouvert
+> * Bonne proposition. Bouton resté enfoncé 10sec forcera le reset en point d'accès. Un jeu de lumière sur une led que l'on ajoutera indiquera l'état du module en tout temps et permettra le débogage. Prévoir led RGB adressable ainsi que des séquences de clignottement/couleur.
+> * J'aimerais ne pas dépendre d'une application si possible et encore moins une appli tierce.
+> * Alimenté en 3.3V
+
+Autorité produit : utilisateur. Décisions : AP de mise en service ouvert
+(SWR040) ; bouton maintenu 10 s pour le retour en AP (REQ031, SWR056) ;
+LED RGB adressable avec séquences (REQ030, SWR054, SWR055) ; aucune
+application, en particulier tierce (REQ029, SWR053) ; AS5600 alimenté en
+3,3 V (SWR046, SWR047). D-24 est validée comme premier jet ; le canal de
+configuration passe en TCP (SWR049). La question de l’ouverture par l’ESP32
+reçoit une réponse dans la conception (§6) : possible, mais une connexion
+ouverte par le driver est recommandée. L’effacement par le bouton est
+interprété comme l’oubli des seuls identifiants Wi-Fi, profils conservés.
+

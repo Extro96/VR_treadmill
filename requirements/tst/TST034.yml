@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Provisionnement par le portail de bout en bout
+level: 1.33
+links:
+- SWR038: KYy-BjokaAzReAtnmi9seKQaJXPLfIQPl07F5N0zeg4=
+- SWR041: yowoLmQZHbmFOhRrWHcwE4jEiAv49cgY6s1vSsBIL0Y=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Balayage, puis essai avec bon mot de passe, mauvais mot de passe, SSID absent et DHCP refusé : message attendu et rien d’enregistré en cas d’échec. En cas de succès : adresse affichée, fermeture de l’AP après 30 s, redémarrage en station avec les identifiants persistés. Coupure d’alimentation pendant l’écriture : ancienne configuration intacte.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

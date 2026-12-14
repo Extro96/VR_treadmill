@@ -1,0 +1,24 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-req
+  ref: REQ - base de revue du 22 novembre 2026
+  title: Cahier des charges
+header: |
+  Transmission des identifiants depuis un téléphone
+level: 1.28
+links: []
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U09 ; docs/conception-detaillee/hub-configuration.md §4
+status: impose
+text: |
+  L’utilisateur doit pouvoir raccorder l’ESP32 à son réseau en transmettant les identifiants Wi-Fi depuis son téléphone, à la manière d’un Chromecast ou d’un aspirateur connecté, sans saisir l’adresse de l’appareil. Le mécanisme retenu est une proposition (D-24 ne s’applique pas ; voir SWR052, SWR053).
+verification: |
+  TST040 ; aucun essai matériel revendiqué.

@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Classes de verdict de l’aimant
+level: 1.36
+links:
+- SWR046: AqUKd77vSDWkbNYhdBz96HTzx_KBTByBigCDmqaZtqc=
+- SWR047: UrX4DocHcDWhReXYEJFzVlHCNfNYmK4433DejFKt0bA=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Avec au moins trois aimants ou entrefers connus : sans aimant (Absent), entrefer excessif (Trop faible), aimant collé ou très puissant (Trop fort), positions intermédiaires (Limite, Compatible), aimant décalé d’environ 1 mm (Décentré), rotation partielle (Incomplet). Consigner AGC et MAGNITUDE mesurés, ajuster les seuils proposés et consigner la décision. Vérifier que la lecture supplémentaire ne crée ni saut ni dépassement de 2 ms.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

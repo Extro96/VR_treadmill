@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Canal de configuration sur UDP
+level: 1.37
+links:
+- SWR049: AW-GzOsfeO2pD053ozTZ4mdwXyItdjtE-sDxQOf4PEk=
+- SWR050: PZUUDyy41KpMjtUx1uS-J62t92-f7LCMJcEI9nYWhAg=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Vecteurs binaires UD02, UP01 et UA01 valides et invalides (taille, signature, CRC, session, génération). Pertes simulées de UP01 et UA01, doublons, génération ancienne, redémarrage de l’ESP32 et changement de session : le driver converge vers la génération courante sans rattrapage. Firmware UD01 seul : le driver garde ses valeurs locales.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

@@ -1,0 +1,28 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Stockage persistant de la configuration
+level: 1.37
+links:
+- REQ003: xMEcKH2oAmO1UzDIRdCF9jLGHNsirCyFVxh_TmMv11I=
+- REQ024: NWwGecpZdX-DakuXaEVO28h577dpp2t1Itcrbz_ySCE=
+- REQ028: oZUJBA2JLKR8OtXHngYuA2axwwTH7HjoGrx8HQl-JOk=
+- REQ029: l3ertrXAumsLA-JQLYjmu1pkJJCfgpejfKG3tAOgAK0=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08/U09 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09
+status: solution_proposee_a_valider
+text: |
+  Le firmware doit conserver dans un espace NVS propre (tvr_cfg) quatre enregistrements versionnés avec CRC : identifiants Wi-Fi, profil tapis, profil jeu et code de preuve de possession BLE. Chaque écriture est atomique : l’ancienne version reste valide si une coupure survient. La persistance Wi-Fi du SDK reste désactivée et la NVS n’est jamais effacée automatiquement ; une NVS illisible conduit au mode de mise en service avec un message dans le hub. Le mot de passe Wi-Fi n’est jamais renvoyé ni journalisé. Les identifiants compilés des builds de banc ne servent que si la NVS n’en contient pas. Sans chiffrement de la flash, la lisibilité physique du secret est une limite documentée. Les tampons propres restent statiques (D-09).
+verification: |
+  TST032, TST034, TST036 ; aucun essai matériel/runtime revendiqué.

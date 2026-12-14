@@ -1,0 +1,25 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Raccordement WPS optionnel
+level: 1.52
+links:
+- REQ029: l3ertrXAumsLA-JQLYjmu1pkJJCfgpejfKG3tAOgAK0=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08/U09 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09
+status: solution_proposee_a_valider
+text: |
+  Option à confirmer. En mise en service, le hub propose une session WPS bouton-poussoir de 2 min et affiche son résultat ; aucun code PIN n’est proposé. Les identifiants obtenus suivent SWR041. La compatibilité en AP+STA et avec le routeur de l’utilisateur est à vérifier ; en cas d’échec, l’option est retirée sans effet sur les autres chemins.
+verification: |
+  TST040 ; aucun essai matériel/runtime revendiqué.

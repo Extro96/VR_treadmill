@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Transmission des identifiants depuis un téléphone
+level: 1.39
+links:
+- SWR052: lsXUUUQLCtqT2JSdfJ5n1lme29ZPzwDKIyZVIl-dOxc=
+- SWR053: agItRWj2tC-J7oV2dEk5I8vxZ-xPUlHHqFsPC5ikSH8=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Android et iOS avec l’application ESP BLE Provisioning : découverte, mauvais code de preuve refusé, mauvais mot de passe signalé, succès puis Bluetooth libéré (mémoire relevée avant et après). BLE et AP captif actifs ensemble : le premier succès arrête l’autre. Taille de l’application et table de partitions mesurées sur build. WPS, si retenu : succès avec la box de l’utilisateur et expiration après 2 min.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

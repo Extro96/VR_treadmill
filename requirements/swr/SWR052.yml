@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Provisionnement BLE des identifiants
+level: 1.51
+links:
+- REQ003: xMEcKH2oAmO1UzDIRdCF9jLGHNsirCyFVxh_TmMv11I=
+- REQ029: l3ertrXAumsLA-JQLYjmu1pkJJCfgpejfKG3tAOgAK0=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08/U09 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09
+status: solution_proposee_a_valider
+text: |
+  Proposition à valider. En mise en service, en parallèle de l’AP captif, le firmware expose le provisionnement espressif/network_provisioning sur NimBLE, compatible avec l’application officielle ESP BLE Provisioning, sous le nom TreadmillVR-XXXX, en sécurité 2 avec un code de preuve de possession propre à l’appareil (généré au premier démarrage, stocké en NVS, affiché sur la console série et dans le hub en station). Les sécurités 0 et 1 restent désactivées. Les identifiants reçus suivent SWR041 : enregistrés après obtention d’une adresse. Après succès, le provisionnement est arrêté et la mémoire du contrôleur Bluetooth libérée jusqu’au redémarrage. Le composant est épinglé et inventorié sous D-09. L’agrandissement probable de la partition d’application est une décision séparée, qualifiée avant flash.
+verification: |
+  TST040 ; aucun essai matériel/runtime revendiqué.

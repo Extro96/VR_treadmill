@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Application sûre du profil par le driver
+level: 1.38
+links:
+- SWR048: zPa4LPiE5iuuwRvPGbg4pin6WMAKM2_Z6sSM7wetvyQ=
+- SWR050: PZUUDyy41KpMjtUx1uS-J62t92-f7LCMJcEI9nYWhAg=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Profil hors bornes : refus et conservation du précédent. Profil reçu en mouvement : différé puis appliqué au premier arrêt, sans saut de la sortie du stick. injection_enabled faux : aucun profil ne l’active. Arrêt D-21 pendant une application : sortie nulle prioritaire. Journal conforme pour chaque cas.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

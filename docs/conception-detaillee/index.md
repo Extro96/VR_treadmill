@@ -13,7 +13,8 @@ La puce lue sur COM3 est un ESP32-D0WD-V3, révision v3.1. Elle ne doit pas êtr
 1. [Profil initial de l’étape 1](profil-initial.md) : cible `esp32`, outils, mémoire et conditions de portage.
 2. [Fonctions firmware et capteur](firmware-capteur.md) : contrats C envisagés, acquisition, estimation, supervision, snapshots et frontières SDK.
 3. [Réseau et visualisation](reseau-visualisation.md) : routes, schéma JSON et fonctions du navigateur.
-4. [Identification COM3](../suivi-poc/identification-com3.md), [décisions](../decisions.md), [pilotage du jalon](../pilotage-banc-capteur.md) et [revue indépendante](../validation-banc-capteur.md).
+4. [Hub de configuration, point d’accès et répartition des réglages](hub-configuration.md) : mise en service sans réseau, portail captif, provisionnement BLE, test d’aimant et canal de configuration vers le driver (proposition du 14 décembre 2026).
+5. [Identification COM3](../suivi-poc/identification-com3.md), [décisions](../decisions.md), [pilotage du jalon](../pilotage-banc-capteur.md) et [revue indépendante](../validation-banc-capteur.md).
 
 Les contrats sont des propositions de conception sous les contraintes utilisateur imposées. Les valeurs temporelles proposées doivent être qualifiées avant d’être considérées comme des performances acquises.
 

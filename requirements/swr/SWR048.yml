@@ -1,0 +1,25 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Propriétaire de chaque réglage
+level: 1.47
+links:
+- REQ028: oZUJBA2JLKR8OtXHngYuA2axwwTH7HjoGrx8HQl-JOk=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08/U09 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
+status: solution_proposee_a_valider
+text: |
+  Proposition D-24 à valider. ESP32 : identifiants Wi-Fi, nom d’appareil, direction de montage, diamètre du rouleau, pleine échelle du stick, injection maximale et paramètres de sprint. Driver : adresse de l’ESP32, port local, injection_enabled, main et chemins d’axes, toucher forcé, cadence de republication, débogage et journaux. Les seuils D-21 restent des constantes non configurables. Le driver convertit la vitesse en profondeur de stick ; l’ESP32 ne calcule pas l’injection.
+verification: |
+  TST039 ; aucun essai matériel/runtime revendiqué.

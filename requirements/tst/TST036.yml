@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Persistance et atomicité des profils
+level: 1.35
+links:
+- SWR038: KYy-BjokaAzReAtnmi9seKQaJXPLfIQPl07F5N0zeg4=
+- SWR045: folaoLSRu9qu0WECL1zn2hoSAo-9QpS-jkE6V_8zTIU=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Écritures répétées des profils tapis et jeu, redémarrages et coupures pendant l’écriture : la version lue est toujours l’ancienne ou la nouvelle, avec CRC valide. NVS corrompue volontairement sur un banc dédié : démarrage en mise en service et message, sans effacement automatique.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

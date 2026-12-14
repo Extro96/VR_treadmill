@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Portail captif sur les systèmes courants
+level: 1.32
+links:
+- SWR042: 7EZu1bcD3Cf1xFEeSpNosJc57cXFD2balNPFCozXnaI=
+- SWR043: 3F-2xdre-WGcaaRlHE7FBaecMyzvlE1tzuTvfuuOYPU=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Rejoindre l’AP depuis Android, iOS, Windows et macOS récents : la page s’ouvre seule ou par la notification du système. Vérifier les réponses DNS A et AAAA, les URL de détection, la redirection d’une URI inconnue et l’absence de redirection en station. Requêtes DNS mal formées et en rafale : pas de blocage, acquisition intacte. Consigner les versions d’OS ; un OS non conforme est noté, pas masqué.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

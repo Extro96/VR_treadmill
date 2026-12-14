@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Canal de configuration ESP32 → driver
+level: 1.48
+links:
+- REQ006: iYB5GOZZ8Si8OIWR7237n3dSg4JyzH0VIOfkKVXbpvs=
+- REQ028: oZUJBA2JLKR8OtXHngYuA2axwwTH7HjoGrx8HQl-JOk=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08/U09 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
+status: solution_proposee_a_valider
+text: |
+  Proposition D-24 à valider. Sur le port UDP 8082 et la socket existante : UD02 reprend UD01 avec la génération du profil (non nulle, incrémentée à chaque écriture) à la place du champ réservé ; UP01 porte le profil complet à taille fixe (schéma, session, génération, valeurs à largeur fixe, CRC-32) ; UA01 acquitte (session, génération, verdict APPLIQUE, REFUSE_BORNES, DIFFERE_EN_MOUVEMENT ou SCHEMA_INCONNU). L’ESP32 pousse UP01 à l’acceptation d’un abonné et après chaque écriture, le répète toutes les 200 ms jusqu’à l’acquittement, 10 fois au plus, puis à chaque renouvellement d’abonnement. Un écart entre la génération de UD02 et celle appliquée déclenche une nouvelle demande. Une autre session ou une génération plus ancienne est ignorée. Toute évolution suit D-03 : version et revue des tests.
+verification: |
+  TST038 ; aucun essai matériel/runtime revendiqué.

@@ -367,3 +367,32 @@ Les valeurs par défaut du dépôt restent inertes : gain et seuil à 0, sprint 
 - Les réglages viennent d’une roue tournée à la main, pas du tapis. Les pics de 120 à 145 °/s déclenchent de courts sprints ; Extro garde ce réglage, à revoir sur le vrai tapis.
 - Le diamètre du rouleau n’est toujours pas mesuré.
 - Le point d’accès Wi-Fi du PC utilisé pendant l’essai est un mode dégradé, pas une topologie retenue.
+
+## D-24 — Répartition des réglages entre l’ESP32 et le driver (proposition)
+
+**Proposition de l’assistant, 14 décembre 2026, non validée.** Extro a posé
+la question en U08 sans trancher. Détail dans
+[hub de configuration](conception-detaillee/hub-configuration.md), §6, et
+dans REQ028, SWR048 à SWR051.
+
+**Proposé.** Ce qui décrit le tapis (direction de montage, diamètre du
+rouleau) et les préférences de jeu (pleine échelle du stick, injection
+maximale, sprint) sont stockés dans l’ESP32 et réglés depuis le hub. L’ESP32
+les pousse au driver par un canal dédié sur le port UDP 8082 : profil
+`UP01`, acquittement `UA01`, génération du profil dans l’en-tête d’un flux
+`UD02`. Ce qui dépend du PC, de SteamVR ou de la manette reste dans
+`steamvr.vrsettings` : adresse de l’ESP32, interrupteur `injection_enabled`,
+main et axes ciblés, cadence, débogage. Les seuils D-21 restent des
+constantes du driver.
+
+**Garde-fous.** Le driver borne et peut refuser un profil, ne l’applique
+qu’à l’arrêt, garde ses valeurs locales tant qu’aucun profil valide n’est
+reçu, et l’ESP32 ne peut pas activer l’injection. L’arrêt D-21 reste
+prioritaire.
+
+**Alternatives.** Tout garder dans le driver (statu quo, pas de réglage
+depuis le téléphone) ; lecture HTTP du profil par le driver (client HTTP
+dans le driver, pas de notification de changement).
+
+**Autorité requise.** Utilisateur. Rien n’est implémenté avant sa décision.
+

@@ -69,3 +69,33 @@ Texte utilisateur exact :
 > Modifie la contrainte actuelle pour autoriser cette exception.
 
 Autorité produit : utilisateur. Date de transcription et d’acceptation consignée : 22 novembre 2026. L’antécédent est la politique proposée dans la réponse à U06, pas une autorisation générale de toute allocation. La règle courante est définie dans D-09/REQ003 ; elle permet les allocations internes SDK au démarrage et en fonctionnement, sous budget/configuration/qualification, et conserve notre code statique sans allocateur direct. La demande suivante « Reprend » poursuit ce travail après interruption et ne révoque pas l’accord. Aucun code d’implémentation n’est demandé par ce changement documentaire.
+
+## U08 — Point d’accès, portail captif, hub et répartition des réglages
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Parfait. Maintenant j'ai plusieurs sujets à traiter et tu vas rédiger la documentation doorstop associée :
+>
+> * Si il n'est pas connecté à un réseau, l'ESP32 va se mettre en mode access point pour permettre aux gens de le configurer depuis leur téléphone, tablette ou PC.
+> * En access point il fait un captive portal qui permet au gens d'accéder directement à sa page de conf
+> * On reprend la page HTTP pour en faire un vrai HUB de configuration et de tests
+>    * J'aimerais un test pour savoir si un aimant est compatible. En fonction de l'utilisateur, il peut avoir besoin de mettre un aimant plus ou moins puissant. Il faut pouvoir savoir si il est compatible et si il est positionné à la bonne range.
+> * J'aimerais connaitre la part de ce qui configurable entre le driver et l'ESP32
+>    * La vitesse de rotation/profondeur de stick, configurable via l'ESP ?
+>    * Prévoir un canal dédié à la configuration entre l'ESP et le driver pour transiter ces infos ?
+>    * On stock ces infos dans l'ESP et il les pousse au driver dès que les premiers échanges se font ?
+
+Autorité produit : utilisateur pour les quatre besoins (REQ024 à REQ027).
+Les trois questions sur la répartition des réglages sont des questions, pas
+des décisions : la réponse est une proposition (REQ028, D-24) en attente de
+validation. Le point d’accès du PC utilisé pendant les essais de D-23 reste
+un mode dégradé et n’est pas visé par cette demande.
+
+## U09 — Transmission automatique des identifiants
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Sans oublier la connexion automatique à un réseau via transmission des secrets wifi comme on peut l'avoir sur des chromescasts ou des aspirateurs connectés
+
+Autorité produit : utilisateur pour le besoin (REQ029). Le choix du
+mécanisme (BLE Espressif recommandé, WPS optionnel) est une proposition.

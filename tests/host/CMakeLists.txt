@@ -109,3 +109,17 @@ foreach(test_kind IN ITEMS component independent)
     target_link_libraries(${test_name} PRIVATE bench_acquisition)
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
+
+set(HUB_CORE_DIR "${BENCH_COMPONENTS_DIR}/hub_core")
+add_library(hub_core STATIC
+    "${HUB_CORE_DIR}/hub_profile.c"
+    "${HUB_CORE_DIR}/hub_event.c"
+    "${HUB_CORE_DIR}/hub_state.c"
+)
+target_include_directories(hub_core PUBLIC
+    "${HUB_CORE_DIR}/include"
+    "${BENCH_COMPONENTS_DIR}/hub_features/include"
+)
+add_executable(hub_core_component test_hub_core.c)
+target_link_libraries(hub_core_component PRIVATE hub_core)
+add_test(NAME hub_core_component COMMAND hub_core_component)

@@ -47,7 +47,7 @@ work/build-pc/tools/treadmill_monitor/treadmill_monitor.exe --simulate
 
 L’adresse ci-dessus est un exemple. Options : `--host <ipv4>` (littéral IPv4, pas de résolution DNS), `--diameter-mm N`, `--duration-s N`, `--local-port N` (port local, éphémère par défaut), `--simulate`. Ctrl+C arrête le mode réel.
 
-L’outil affiche environ dix fois par seconde l’état, la vitesse angulaire, la vitesse linéaire, la médiane, le 99e percentile et le maximum des âges relatifs, les pertes de séquence, les doublons, les lignes anciennes, les lignes invalides et la session. Chaque transition d’état est imprimée sur sa propre ligne.
+L’outil affiche environ dix fois par seconde l’état, la vitesse angulaire, la vitesse linéaire, la médiane, le 99e percentile et le maximum des âges relatifs, les pertes de séquence, les doublons, les lignes anciennes, les lignes invalides, le nombre de coupures de plus de 250 ms et la session. Une coupure est comptée à chaque passage en `LINK_LOST` après un état `ACTIVE`, critère de qualité du lien D-21. Chaque transition d’état est imprimée sur sa propre ligne.
 
 Le mode simulé enchaîne : montée en vitesse, coupure de 30 ms (HOLD), coupure de 150 ms (DECAY), coupure de 400 ms (LINK_LOST puis RESUMING), redémarrage de l’ESP32 avec nouvelle session, 100 ms de diagnostic magnétique invalide, arrêt explicite de 200 ms. Il injecte aussi des doublons et des datagrammes retardés. Les datagrammes passent par le même décodeur que le mode réel.
 
@@ -56,13 +56,13 @@ Le mode simulé enchaîne : montée en vitesse, coupure de 30 ms (HOLD), coupure
 | État | Vitesse publiée |
 | --- | --- |
 | `ACTIVE` | Dernière mesure, reçue depuis 20 ms au plus |
-| `HOLD` | Dernière mesure conservée, de 20 à 50 ms sans mesure fraîche |
-| `DECAY` | Décroissance linéaire de la dernière mesure vers zéro entre 50 et 250 ms, sans extrapolation d’accélération |
-| `LINK_LOST` | Zéro au-delà de 250 ms, au démarrage et après changement de session |
+| `HOLD` | Dernière valeur publiée conservée, de 20 à 50 ms sans mesure fraîche |
+| `DECAY` | Décroissance linéaire de la dernière valeur publiée vers zéro entre 50 et 250 ms, sans extrapolation d’accélération |
+| `LINK_LOST` | Zéro au-delà de 250 ms, au démarrage et après changement de session confirmé |
 | `RESUMING` | Zéro jusqu’à trois mesures valides consécutives, puis rampe depuis zéro sur 100 ms |
 | `STOPPED` | Zéro immédiat sur arrêt ou désarmement explicite, prioritaire sur tout le reste |
 
-La limite de 50 ms est incluse dans le maintien et la perte de liaison commence strictement après 250 ms. La distinction `ACTIVE`/`HOLD` à 20 ms est une étiquette : la vitesse est identique. Après un arrêt explicite, la reprise exige de nouveau trois mesures et la rampe.
+La limite de 50 ms est incluse dans le maintien et la perte de liaison commence strictement après 250 ms. La distinction `ACTIVE`/`HOLD` à 20 ms est une étiquette : la vitesse est identique. Après un arrêt explicite, la reprise exige de nouveau trois mesures et la rampe. Pendant la rampe, le facteur est figé à l’arrivée de la dernière mesure fraîche : sans nouvelle mesure, la valeur absolue de la vitesse ne remonte jamais, elle est maintenue puis décroît.
 
 ## Mesuré et estimé
 
@@ -78,9 +78,15 @@ La limite de 50 ms est incluse dans le maintien et la perte de liaison commence 
 
 - **Mesure valide.** Une ligne compte comme absente si le code I²C est non nul, si l’admission ESP32 est en erreur, si le statut AS5600 n’a pas MD seul parmi MD, ML et MH, ou si l’angle sort de 12 bits. Une ligne absente n’est pas transmise à l’estimateur.
 - **Trois mesures consécutives.** Ce sont trois vitesses publiées par `rotation_core`, sans ligne invalide ou périmée entre elles et à moins de 50 ms d’écart. Chaque vitesse suppose déjà une fenêtre complète de neuf lignes valides. Reprise observée en simulation : environ 110 ms avant le début de la rampe, 210 ms avant la pleine vitesse, sous la limite de 500 ms.
+- **Validé par l’utilisateur.** Les choix « âge mesuré à la réception pour la règle des 100 ms » et « requalification après relâchement de l’arrêt » sont validés et consignés dans `docs/decisions.md`.
 - **Mesure de plus de 100 ms.** L’âge est celui défini par D-21, de la lecture à la réception. Une mesure reçue trop vieille est écartée. La décroissance entre 100 et 250 ms reste celle prescrite par la règle de durée sans mesure fraîche.
 - **Continuité de l’estimateur.** Le profil PC reprend le profil embarqué, sauf l’intervalle maximal entre lignes porté de 20 à 40 ms. Jusqu’à trois lignes manquantes ou invalides consécutives ne relancent donc pas la fenêtre de huit écarts. Au-delà, la fenêtre se reconstruit en environ 80 ms : une coupure de 40 ms produit ainsi environ 130 ms sans vitesse fraîche et passe en `DECAY`. 40 ms reste sous l’ambiguïté d’un demi-tour à la vitesse maximale de 3 600 °/s.
+- **Changement de session.** Un nouvel identifiant de session n’est adopté qu’après trois datagrammes consécutifs de cet identifiant, à séquences strictement croissantes. Jusque-là, la session courante reste acceptée et les lignes candidates ne servent pas à la sortie. Un datagramme isolé ou corrompu ne peut donc ni prendre la main ni bloquer le flux vivant, et aucun identifiant n’est exclu définitivement. Un recul de séquence de plus de 1 000 lignes (plus de 10 s), confirmé de la même façon, est traité comme un redémarrage réutilisant le même identifiant : réinitialisation complète et requalification. Les petits réordonnancements restent ignorés comme anciens. La confirmation coûte deux lignes, soit 20 ms : en simulation, après un redémarrage, la rampe commence environ 140 ms et la pleine vitesse revient environ 240 ms après le retour du lien.
 - **Pertes affichées.** Les trous de séquence incluent les lignes non envoyées par l’ESP32, qui n’émet que la ligne la plus récente, et les pertes réseau. Le taux n’est pas seulement une perte réseau.
+
+## Contrat de concurrence
+
+Le driver SteamVR appellera `ingest` depuis un thread de réception et `output` depuis le thread d’image. `set_stop` et `stop_requested` sont sans verrou et utilisables depuis n’importe quel thread : `output` lit l’indicateur d’arrêt en premier, donc un arrêt impose zéro sans prendre de verrou. Tout le reste (`ingest`, `output`, `init`, `age_summary`, statistiques) partage un état mutable et doit être appelé par un seul thread propriétaire ou sous un mutex unique fourni par l’appelant. Le travail sous ce mutex est borné et n’alloue rien. Un arrêt ou un relâchement venu d’un autre thread est appliqué par le propriétaire à son prochain événement ; d’ici là, `output` publie déjà zéro.
 
 ## Points ouverts
 
@@ -90,4 +96,5 @@ La limite de 50 ms est incluse dans le maintien et la perte de liaison commence 
 - Qualification physique, étape 8 : reportée. Ni la qualité du lien D-21 (moins de 1 % de pertes, au plus une coupure de plus de 250 ms par 10 min) ni la reprise sur le banc réel ne sont qualifiées.
 - Le récepteur UDP a été vérifié seulement en boucle locale contre un émetteur de test, sans ESP32.
 - La commande d’arrêt ou de désarmement est une entrée de l’API. Le moniteur ne l’expose qu’en simulation.
-- Numéro de séquence 32 bits : un rebouclage, après environ 497 jours à 100 Hz, serait traité comme une ligne ancienne.
+- Numéro de séquence 32 bits : un rebouclage, après environ 497 jours à 100 Hz, serait traité comme un redémarrage confirmé.
+- Aucun test multithread réel : la chaîne MinGW GCC 8.1 « win32 » ne fournit pas `std::thread`. Le contrat d’arrêt est vérifié par des tests séquentiels qui simulent un arrêt et un relâchement sans événement du propriétaire.

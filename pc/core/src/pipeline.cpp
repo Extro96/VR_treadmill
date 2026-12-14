@@ -18,7 +18,7 @@ bool Pipeline::init(const PipelineConfig& config) noexcept {
     tracker_.reset();
     clock_.reset();
     ages_.reset();
-    state_ = OutputStateMachine(config_.output);
+    state_.reset(config_.output);
     stats_ = PipelineStats{};
     return estimator_.init(config_.rotation) == 0;
 }
@@ -37,8 +37,8 @@ IngestResult Pipeline::ingest(const std::uint8_t* data, std::size_t size, std::u
         return IngestResult::Duplicate;
     case SequenceDisposition::Older:
         return IngestResult::Older;
-    case SequenceDisposition::PreviousSession:
-        return IngestResult::PreviousSession;
+    case SequenceDisposition::SessionCandidate:
+        return IngestResult::SessionCandidate;
     case SequenceDisposition::NewSession:
         if (tracker_.stats().sessions > 1u) {
             ++stats_.session_resets;

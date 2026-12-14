@@ -86,7 +86,8 @@ double ms(std::int64_t us) {
     return static_cast<double>(us) / 1e3;
 }
 
-void print_status(treadmill::Pipeline& p, std::uint64_t now, std::uint64_t start, const char* phase) {
+void print_status(treadmill::Pipeline& p, std::uint64_t now, std::uint64_t start, const char* phase,
+                  std::uint64_t interruptions) {
     const treadmill::PipelineOutput o = p.output(now);
     const treadmill::AgeSummary ages = p.age_summary();
     const treadmill::SequenceStats& seq = p.sequence_stats();
@@ -110,12 +111,13 @@ void print_status(treadmill::Pipeline& p, std::uint64_t now, std::uint64_t start
         std::snprintf(linear, sizeof(linear), "non calibre");
     }
     std::printf("t=%6.2fs %-9s %8.2f deg/s lin=%s | age rel. est. med=%5.1f p99=%5.1f max=%5.1f ms (n=%zu) | "
-                "rx=%llu perte=%.2f%% dup=%llu anc=%llu inval=%llu err=%llu | session=%016llx%s%s\n",
+                "rx=%llu perte=%.2f%% dup=%llu anc=%llu inval=%llu err=%llu coupures>250ms=%llu | session=%016llx%s%s\n",
                 seconds(now - start), treadmill::to_string(o.state),
                 static_cast<double>(o.angular_mdeg_per_s) / 1000.0, linear, ms(ages.median_us), ms(ages.p99_us),
                 ms(ages.max_us), ages.count, static_cast<unsigned long long>(st.datagrams), loss,
                 static_cast<unsigned long long>(seq.duplicates), static_cast<unsigned long long>(seq.older),
                 static_cast<unsigned long long>(invalid), static_cast<unsigned long long>(decode_errors),
+                static_cast<unsigned long long>(interruptions),
                 static_cast<unsigned long long>(p.session()), phase != nullptr ? " | " : "",
                 phase != nullptr ? phase : "");
 }
@@ -176,6 +178,7 @@ int main(int argc, char** argv) {
     }
 
     treadmill::DriverState last_state = g_pipeline.output(start).state;
+    treadmill::LinkLossCounter interruptions;
     std::uint64_t next_print = start;
     for (;;) {
         const std::uint64_t now = treadmill::monotonic_now_us();
@@ -189,6 +192,7 @@ int main(int argc, char** argv) {
         }
 
         const treadmill::PipelineOutput o = g_pipeline.output(now);
+        interruptions.observe(o.state);
         if (o.state != last_state) {
             std::printf("t=%6.3fs transition %s -> %s (vitesse %.2f deg/s, depuis mesure fraiche %.1f ms, -1 = aucune)\n",
                         seconds(now - start), treadmill::to_string(last_state), treadmill::to_string(o.state),
@@ -197,7 +201,8 @@ int main(int argc, char** argv) {
             last_state = o.state;
         }
         if (now >= next_print) {
-            print_status(g_pipeline, now, start, opt.simulate ? g_simulator.phase(now) : nullptr);
+            print_status(g_pipeline, now, start, opt.simulate ? g_simulator.phase(now) : nullptr,
+                         interruptions.count());
             next_print += 100000u;
         }
         std::fflush(stdout);
@@ -223,10 +228,11 @@ int main(int argc, char** argv) {
     }
     const treadmill::PipelineStats& st = g_pipeline.stats();
     std::printf("Bilan: mesures=%llu prechauffe=%llu perimees=%llu ignorees_arret=%llu erreurs_estimateur=%llu "
-                "changements_session=%llu\n",
+                "changements_session=%llu coupures_sup_250ms=%llu\n",
                 static_cast<unsigned long long>(st.measurements), static_cast<unsigned long long>(st.warmup),
                 static_cast<unsigned long long>(st.stale), static_cast<unsigned long long>(st.ignored_stopped),
                 static_cast<unsigned long long>(st.estimator_errors),
-                static_cast<unsigned long long>(st.session_resets));
+                static_cast<unsigned long long>(st.session_resets),
+                static_cast<unsigned long long>(interruptions.count()));
     return 0;
 }

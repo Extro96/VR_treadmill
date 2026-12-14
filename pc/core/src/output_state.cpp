@@ -14,6 +14,16 @@ std::int32_t scale_speed(std::int32_t speed, std::uint64_t num, std::uint64_t de
     return static_cast<std::int32_t>(scaled);
 }
 
+OutputConfig sanitize(OutputConfig config) noexcept {
+    if (config.hold_us > config.lost_us) {
+        config.hold_us = config.lost_us;
+    }
+    if (config.resume_count == 0u) {
+        config.resume_count = 1u;
+    }
+    return config;
+}
+
 } // namespace
 
 const char* to_string(DriverState state) noexcept {
@@ -34,13 +44,17 @@ const char* to_string(DriverState state) noexcept {
     return "UNKNOWN";
 }
 
-OutputStateMachine::OutputStateMachine(const OutputConfig& config) noexcept : config_(config) {
-    if (config_.hold_us > config_.lost_us) {
-        config_.hold_us = config_.lost_us;
-    }
-    if (config_.resume_count == 0u) {
-        config_.resume_count = 1u;
-    }
+OutputStateMachine::OutputStateMachine(const OutputConfig& config) noexcept : config_(sanitize(config)) {}
+
+void OutputStateMachine::reset(const OutputConfig& config) noexcept {
+    config_ = sanitize(config);
+    seen_generation_ = stop_generation_.load(std::memory_order_acquire);
+    last_fresh_us_ = 0;
+    last_streak_us_ = 0;
+    ramp_start_us_ = 0;
+    last_speed_ = 0;
+    has_fresh_ = false;
+    latch_requalification();
 }
 
 void OutputStateMachine::latch_requalification() noexcept {
@@ -49,11 +63,22 @@ void OutputStateMachine::latch_requalification() noexcept {
     ramp_active_ = false;
 }
 
+// Owner thread: apply stop requests issued (possibly by another thread) since the last event.
+void OutputStateMachine::sync_stop() noexcept {
+    const std::uint32_t generation = stop_generation_.load(std::memory_order_acquire);
+    if (generation != seen_generation_) {
+        seen_generation_ = generation;
+        latch_requalification();
+    }
+}
+
+bool OutputStateMachine::stop_pending() const noexcept {
+    return stop_generation_.load(std::memory_order_acquire) != seen_generation_;
+}
+
 MeasurementResult OutputStateMachine::on_measurement(std::uint64_t now_us, std::int32_t speed_mdeg_per_s,
                                                      std::int64_t relative_age_us) noexcept {
-    if (stopped_) {
-        return MeasurementResult::IgnoredStopped;
-    }
+    sync_stop();
     if (relative_age_us > static_cast<std::int64_t>(config_.stale_age_us)) {
         on_absent(now_us);
         return MeasurementResult::Stale;
@@ -61,6 +86,14 @@ MeasurementResult OutputStateMachine::on_measurement(std::uint64_t now_us, std::
     // Never let time run backwards inside the machine.
     if (has_fresh_ && now_us < last_fresh_us_) {
         now_us = last_fresh_us_;
+    }
+    if (stop_requested()) {
+        // The link is alive but nothing moves; requalification is already latched by the stop.
+        latch_requalification();
+        last_fresh_us_ = now_us;
+        last_speed_ = speed_mdeg_per_s;
+        has_fresh_ = true;
+        return MeasurementResult::IgnoredStopped;
     }
     // Detect a link loss even if evaluate() was not called during the outage.
     if (!has_fresh_ || now_us - last_fresh_us_ > config_.lost_us) {
@@ -88,10 +121,12 @@ MeasurementResult OutputStateMachine::on_measurement(std::uint64_t now_us, std::
 }
 
 void OutputStateMachine::on_absent(std::uint64_t /*now_us*/) noexcept {
+    sync_stop();
     streak_ = 0;
 }
 
 void OutputStateMachine::on_session_reset(std::uint64_t /*now_us*/) noexcept {
+    sync_stop();
     has_fresh_ = false;
     last_speed_ = 0;
     latch_requalification();
@@ -99,52 +134,67 @@ void OutputStateMachine::on_session_reset(std::uint64_t /*now_us*/) noexcept {
 
 void OutputStateMachine::set_stop(std::uint64_t /*now_us*/, bool stop) noexcept {
     if (stop) {
-        stopped_ = true;
-        latch_requalification();
-    } else if (stopped_) {
-        stopped_ = false;
-        latch_requalification();
+        // Generation first, then the flag: an owner that sees the flag cleared later still
+        // sees the new generation and requalifies.
+        stop_generation_.fetch_add(1u, std::memory_order_acq_rel);
+        stop_.store(true, std::memory_order_release);
+    } else {
+        stop_.store(false, std::memory_order_release);
     }
 }
 
 DriverOutput OutputStateMachine::evaluate(std::uint64_t now_us) const noexcept {
     DriverOutput out;
+    // Stop is read first and wins without any lock (speed stays 0).
+    const bool stopped = stop_requested();
     out.has_fresh = has_fresh_;
     const std::uint64_t dt = (has_fresh_ && now_us > last_fresh_us_) ? now_us - last_fresh_us_ : 0u;
     out.since_fresh_us = dt;
-
-    if (stopped_) {
+    if (stopped) {
         out.state = DriverState::Stopped;
         return out;
     }
+
     if (!has_fresh_ || dt > config_.lost_us) {
         out.state = DriverState::LinkLost;
         return out;
     }
-    if (requalify_) {
+    // A released stop not yet applied by the owner is a pending requalification.
+    if (requalify_ || stop_pending()) {
         out.state = DriverState::Resuming;
         return out;
     }
 
-    std::int32_t speed = last_speed_;
-    if (dt <= config_.hold_us) {
-        out.state = (dt <= config_.active_us) ? DriverState::Active : DriverState::Hold;
-    } else {
-        out.state = DriverState::Decay;
-        speed = scale_speed(last_speed_, config_.lost_us - dt, config_.lost_us - config_.hold_us);
+    // Ramp factor frozen at the arrival of the last fresh measurement: no rise without data.
+    std::int32_t base = last_speed_;
+    bool ramping = false;
+    if (ramp_active_) {
+        const std::uint64_t ramp_elapsed = last_fresh_us_ - ramp_start_us_; // ramp starts at a fresh arrival
+        if (ramp_elapsed < config_.ramp_us) {
+            base = scale_speed(base, ramp_elapsed, config_.ramp_us);
+            ramping = true;
+        }
     }
 
-    if (ramp_active_) {
-        const std::uint64_t elapsed = now_us > ramp_start_us_ ? now_us - ramp_start_us_ : 0u;
-        if (elapsed < config_.ramp_us) {
-            speed = scale_speed(speed, elapsed, config_.ramp_us);
-            if (out.state != DriverState::Decay) {
-                out.state = DriverState::Resuming;
-            }
-        }
+    std::int32_t speed = base;
+    if (dt <= config_.hold_us) {
+        out.state = ramping ? DriverState::Resuming
+                            : ((dt <= config_.active_us) ? DriverState::Active : DriverState::Hold);
+    } else {
+        out.state = DriverState::Decay;
+        speed = scale_speed(base, config_.lost_us - dt, config_.lost_us - config_.hold_us);
     }
     out.speed_mdeg_per_s = speed;
     return out;
+}
+
+void LinkLossCounter::observe(DriverState state) noexcept {
+    if (state == DriverState::Active) {
+        armed_ = true;
+    } else if (state == DriverState::LinkLost && armed_) {
+        ++count_;
+        armed_ = false;
+    }
 }
 
 } // namespace treadmill

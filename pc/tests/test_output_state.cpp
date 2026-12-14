@@ -195,12 +195,117 @@ void test_stop_is_prioritary() {
     CHECK(o.state == DriverState::Resuming);
     CHECK_EQ(o.speed_mdeg_per_s, 0);
     m.on_measurement(t0 + 30 * kMs, kSpeed, 0);
-    m.on_measurement(t0 + 40 * kMs, kSpeed, 0);
+    m.on_measurement(t0 + 40 * kMs, kSpeed, 0); // ramp starts
     CHECK_EQ(m.evaluate(t0 + 40 * kMs).speed_mdeg_per_s, 0);
+    m.on_measurement(t0 + 90 * kMs, kSpeed, 0);
     CHECK_EQ(m.evaluate(t0 + 90 * kMs).speed_mdeg_per_s, kSpeed / 2);
     // Stop during ramp: immediate zero.
     m.set_stop(t0 + 90 * kMs, true);
     CHECK_EQ(m.evaluate(t0 + 90 * kMs).speed_mdeg_per_s, 0);
+}
+
+// D4: stop and release issued from "another thread" (no owner event in between).
+void test_stop_without_owner_event() {
+    OutputStateMachine m;
+    FakeClock c;
+    const std::uint64_t t0 = make_active(m, c);
+    m.set_stop(t0, true);
+    CHECK(m.stop_requested());
+    CHECK(m.evaluate(t0).state == DriverState::Stopped);
+    m.set_stop(t0, false); // released before the owner saw the stop
+    const DriverOutput o = m.evaluate(t0 + 5 * kMs);
+    CHECK(o.state == DriverState::Resuming); // pending requalification, never the old speed
+    CHECK_EQ(o.speed_mdeg_per_s, 0);
+    m.on_measurement(t0 + 10 * kMs, kSpeed, 0); // owner applies the latch
+    CHECK(m.requalifying());
+    CHECK_EQ(m.streak(), 1);
+    CHECK_EQ(m.evaluate(t0 + 10 * kMs).speed_mdeg_per_s, 0);
+}
+
+// D1 regression: link drop during the ramp must not let the speed keep rising.
+void test_ramp_frozen_without_measurement() {
+    OutputStateMachine m;
+    const std::uint64_t t0 = 1000 * kMs;
+    m.on_measurement(t0, kSpeed, 0);
+    m.on_measurement(t0 + 10 * kMs, kSpeed, 0);
+    m.on_measurement(t0 + 20 * kMs, kSpeed, 0); // ramp starts at factor 0, then nothing
+    for (std::uint64_t ms = 0; ms <= 300; ++ms) {
+        CHECK_EQ(m.evaluate(t0 + 20 * kMs + ms * kMs).speed_mdeg_per_s, 0);
+    }
+
+    // Five measurements into the ramp (factor 0.4), then the link drops.
+    OutputStateMachine r;
+    std::uint64_t t = t0;
+    for (int i = 0; i < 7; ++i) {
+        r.on_measurement(t, kSpeed, 0);
+        t += 10 * kMs;
+    }
+    const std::uint64_t last = t - 10 * kMs; // ramp elapsed 40 ms at the last arrival
+    CHECK_EQ(r.evaluate(last).speed_mdeg_per_s, kSpeed * 40 / 100);
+    CHECK_EQ(r.evaluate(last + 50 * kMs).speed_mdeg_per_s, kSpeed * 40 / 100);
+    CHECK(r.evaluate(last + 50 * kMs).state != DriverState::Decay);
+    CHECK_EQ(r.evaluate(last + 150 * kMs).speed_mdeg_per_s, kSpeed * 40 / 100 / 2);
+    CHECK(r.evaluate(last + 150 * kMs).state == DriverState::Decay);
+}
+
+// D1 property: in HOLD/DECAY without a new measurement, |speed(t2)| <= |speed(t1)| for t2 > t1,
+// for drops at every point of the requalification and ramp, both signs.
+void test_no_rise_without_measurement_property() {
+    for (int sign = -1; sign <= 1; sign += 2) {
+        for (int received = 1; received <= 20; ++received) {
+            OutputStateMachine m;
+            std::uint64_t t = 1000 * kMs;
+            for (int i = 0; i < received; ++i) {
+                m.on_measurement(t, sign * kSpeed, 0);
+                t += 10 * kMs;
+            }
+            const std::uint64_t last = t - 10 * kMs;
+            long long previous = -1;
+            for (std::uint64_t us = 0; us <= 300 * kMs; us += 500) {
+                const DriverOutput o = m.evaluate(last + us);
+                const long long magnitude = o.speed_mdeg_per_s < 0 ? -static_cast<long long>(o.speed_mdeg_per_s)
+                                                                   : o.speed_mdeg_per_s;
+                if (previous >= 0) {
+                    CHECK(magnitude <= previous);
+                }
+                previous = magnitude;
+            }
+        }
+    }
+}
+
+void test_link_loss_counter() {
+    LinkLossCounter n;
+    n.observe(DriverState::LinkLost); // start-up: never active
+    n.observe(DriverState::Resuming);
+    CHECK_EQ(n.count(), 0);
+    n.observe(DriverState::Active);
+    n.observe(DriverState::Hold);
+    n.observe(DriverState::Decay);
+    n.observe(DriverState::LinkLost);
+    n.observe(DriverState::LinkLost);
+    CHECK_EQ(n.count(), 1);
+    n.observe(DriverState::Resuming);
+    n.observe(DriverState::LinkLost); // lost again before being active: same interruption
+    CHECK_EQ(n.count(), 1);
+    n.observe(DriverState::Active);
+    n.observe(DriverState::Stopped);
+    n.observe(DriverState::LinkLost);
+    CHECK_EQ(n.count(), 2);
+}
+
+// Measurements during a stop keep the link alive: a long stop does not read as a link loss.
+void test_long_stop_keeps_link_alive() {
+    OutputStateMachine m;
+    FakeClock c;
+    std::uint64_t t = make_active(m, c);
+    m.set_stop(t, true);
+    for (int i = 0; i < 100; ++i) { // 1 s of stop with data flowing
+        t += 10 * kMs;
+        CHECK(m.on_measurement(t, kSpeed, 0) == MeasurementResult::IgnoredStopped);
+    }
+    m.set_stop(t, false);
+    CHECK(m.evaluate(t + 5 * kMs).state == DriverState::Resuming);
 }
 
 void test_stale_measurement_never_moves() {
@@ -255,5 +360,10 @@ int main() {
     RUN(test_stop_is_prioritary);
     RUN(test_stale_measurement_never_moves);
     RUN(test_session_reset);
+    RUN(test_stop_without_owner_event);
+    RUN(test_ramp_frozen_without_measurement);
+    RUN(test_no_rise_without_measurement_property);
+    RUN(test_link_loss_counter);
+    RUN(test_long_stop_keeps_link_alive);
     return test::finish("test_output_state");
 }

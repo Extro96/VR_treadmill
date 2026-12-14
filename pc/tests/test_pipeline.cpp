@@ -65,7 +65,7 @@ void test_warmup_speed_and_resume() {
             first_measurement = i;
         }
     }
-    CHECK_EQ(first_measurement, 8);
+    CHECK_EQ(first_measurement, 10); // 2 session-confirmation rows + 9-row window
     const PipelineOutput o = p.output(esp.arrival());
     CHECK(o.state == DriverState::Active);
     CHECK(o.angular_mdeg_per_s >= kExpectedSpeed - 1 && o.angular_mdeg_per_s <= kExpectedSpeed + 1);
@@ -162,18 +162,96 @@ void test_session_change_resets() {
     rebooted.session = 0x5555u;
     rebooted.esp_us = 200000; // ESP32 clock restarted
     rebooted.pc_offset = esp.pc_offset + esp.esp_us - rebooted.esp_us;
-    CHECK(feed(p, rebooted) == IngestResult::Warmup);
+    CHECK(feed(p, rebooted) == IngestResult::SessionCandidate);
+    CHECK(feed(p, rebooted) == IngestResult::SessionCandidate);
+    CHECK(p.output(rebooted.arrival()).state != DriverState::LinkLost); // old state still holds/decays
+    CHECK(feed(p, rebooted) == IngestResult::Warmup); // confirmed: reset, first reference row
     PipelineOutput o = p.output(rebooted.arrival());
     CHECK(o.state == DriverState::LinkLost);
     CHECK_EQ(o.angular_mdeg_per_s, 0);
     CHECK_EQ(p.stats().session_resets, 1);
-    // Stragglers from the old session are ignored.
+    // A straggler from the old session is only a candidate and is not used.
     const auto old = esp.next();
-    CHECK(p.ingest(old.data(), old.size(), rebooted.arrival()) == IngestResult::PreviousSession);
+    CHECK(p.ingest(old.data(), old.size(), rebooted.arrival()) == IngestResult::SessionCandidate);
     for (int i = 0; i < 40; ++i) {
         feed(p, rebooted);
     }
     CHECK(p.output(rebooted.arrival()).state == DriverState::Active);
+    CHECK(p.session() == 0x5555u);
+}
+
+// D2: reboot recovery still resumes motion < 500 ms after the link returns.
+void test_reboot_resume_under_500ms() {
+    Pipeline p;
+    init(p);
+    FakeEsp esp;
+    for (int i = 0; i < 40; ++i) {
+        feed(p, esp);
+    }
+    FakeEsp rebooted;
+    rebooted.session = 0x7777u;
+    rebooted.esp_us = 150000;
+    rebooted.pc_offset = esp.pc_offset + esp.esp_us + 300000 - rebooted.esp_us; // 300 ms silent
+    const auto first = rebooted.next();
+    const std::uint64_t link_back = rebooted.arrival();
+    p.ingest(first.data(), first.size(), link_back);
+    std::uint64_t moving_at = 0;
+    std::uint64_t full_at = 0;
+    for (int i = 0; i < 60; ++i) {
+        feed(p, rebooted);
+        const PipelineOutput o = p.output(rebooted.arrival());
+        if (moving_at == 0 && o.angular_mdeg_per_s != 0) {
+            moving_at = rebooted.arrival();
+        }
+        if (full_at == 0 && o.state == DriverState::Active) {
+            full_at = rebooted.arrival();
+        }
+    }
+    CHECK(moving_at != 0);
+    CHECK(moving_at - link_back < 500 * kMs);
+    CHECK(full_at - link_back < 500 * kMs);
+}
+
+// D2: one stray datagram with an unknown session does not disturb the live stream.
+void test_stray_datagram_ignored() {
+    Pipeline p;
+    init(p);
+    FakeEsp esp;
+    for (int i = 0; i < 30; ++i) {
+        feed(p, esp);
+    }
+    FakeEsp stray;
+    stray.session = 0xBADu;
+    CHECK(feed(p, stray) == IngestResult::SessionCandidate);
+    for (int i = 0; i < 100; ++i) {
+        CHECK(feed(p, esp) == IngestResult::Measurement);
+    }
+    CHECK(p.output(esp.arrival()).state == DriverState::Active);
+    CHECK_EQ(p.stats().session_resets, 0);
+}
+
+// D3: ESP32 restart reusing the same session id, sequences restarting at 1.
+void test_same_id_restart_resets() {
+    Pipeline p;
+    init(p);
+    FakeEsp esp;
+    esp.sequence = 20000;
+    for (int i = 0; i < 30; ++i) {
+        feed(p, esp);
+    }
+    FakeEsp restarted;
+    restarted.session = esp.session;
+    restarted.esp_us = 100000;
+    restarted.pc_offset = esp.pc_offset + esp.esp_us + 300000 - restarted.esp_us;
+    CHECK(feed(p, restarted) == IngestResult::SessionCandidate);
+    CHECK(feed(p, restarted) == IngestResult::SessionCandidate);
+    CHECK(feed(p, restarted) == IngestResult::Warmup);
+    CHECK_EQ(p.sequence_stats().restarts, 1);
+    CHECK_EQ(p.stats().session_resets, 1);
+    for (int i = 0; i < 40; ++i) {
+        feed(p, restarted);
+    }
+    CHECK(p.output(restarted.arrival()).state == DriverState::Active);
 }
 
 void test_stale_by_estimated_age() {
@@ -233,6 +311,9 @@ int main() {
     RUN(test_duplicates_older_and_single_loss);
     RUN(test_invalid_rows_are_absent);
     RUN(test_session_change_resets);
+    RUN(test_reboot_resume_under_500ms);
+    RUN(test_stray_datagram_ignored);
+    RUN(test_same_id_restart_resets);
     RUN(test_stale_by_estimated_age);
     RUN(test_stop_through_pipeline);
     RUN(test_linear_speed);

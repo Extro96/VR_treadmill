@@ -9,17 +9,30 @@
 //
 // Rules (defaults in OutputConfig):
 //   * dt = now - arrival of the last fresh valid measurement.
-//   * dt <= hold_us (50 ms): last speed is held (ACTIVE while dt <= active_us, HOLD after).
-//   * hold_us < dt <= lost_us (250 ms): linear decay of the LAST measured speed to zero
-//     (DECAY); no acceleration extrapolation, magnitude never exceeds the last measurement.
+//   * dt <= hold_us (50 ms): last output is held (ACTIVE while dt <= active_us, HOLD after).
+//   * hold_us < dt <= lost_us (250 ms): linear decay of the last output to zero (DECAY);
+//     no acceleration extrapolation.
 //   * dt > lost_us: speed 0, LINK_LOST; motion requalification is latched.
 //   * requalification (initial start, link lost, session change, stop release): speed 0 and
 //     RESUMING until resume_count (3) consecutive valid measurements arrived, then the speed
 //     ramps linearly from 0 over ramp_us (100 ms) and the state becomes ACTIVE.
-//   * a measurement whose (estimated) age exceeds stale_age_us (100 ms) is treated as absent.
-//   * stop/disarm is always prioritary: speed 0 immediately, STOPPED; releasing it requalifies.
+//     The ramp factor is FROZEN at the arrival time of the last fresh measurement: without a
+//     new measurement the speed magnitude never increases, even in the middle of the ramp.
+//   * a measurement whose age at reception exceeds stale_age_us (100 ms) is treated as absent
+//     (interpretation validated by the user, docs/decisions.md).
+//   * stop/disarm is always prioritary: speed 0 immediately, STOPPED; releasing it requalifies
+//     (validated by the user).
+//
+// Threading contract:
+//   * set_stop() and stop_requested() are lock-free and may be called from ANY thread at any
+//     time; evaluate() reads the stop flag first, so a stop wins without taking a lock.
+//   * every other member (on_measurement, on_absent, on_session_reset, evaluate, reset) must
+//     be called by a single owner thread, or under one mutex provided by the caller. A stop or
+//     release issued from another thread is applied (requalification latched) by the owner on
+//     its next event; until then evaluate() already reports speed 0.
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 
 namespace treadmill {
@@ -61,6 +74,11 @@ struct DriverOutput {
 class OutputStateMachine {
 public:
     explicit OutputStateMachine(const OutputConfig& config = OutputConfig{}) noexcept;
+    OutputStateMachine(const OutputStateMachine&) = delete;
+    OutputStateMachine& operator=(const OutputStateMachine&) = delete;
+
+    // Owner thread: back to the initial state with a new configuration. A pending stop is kept.
+    void reset(const OutputConfig& config) noexcept;
 
     // A valid speed measurement arrived at PC time now_us. relative_age_us is the freshness
     // estimate (pass 0 when unknown).
@@ -69,22 +87,27 @@ public:
     // An invalid row (I2C error, admission error, magnetic diagnostic) or an estimator fault:
     // counts as absent and breaks the requalification streak.
     void on_absent(std::uint64_t now_us) noexcept;
-    // ESP32 reboot (session id changed): full reset and requalification.
+    // ESP32 reboot (session id changed or restarted): full reset and requalification.
     void on_session_reset(std::uint64_t now_us) noexcept;
-    // Explicit stop/disarm (true) or release (false).
+    // Any thread, lock-free: explicit stop/disarm (true) or release (false).
     void set_stop(std::uint64_t now_us, bool stop) noexcept;
+    bool stop_requested() const noexcept { return stop_.load(std::memory_order_acquire); }
 
     DriverOutput evaluate(std::uint64_t now_us) const noexcept;
 
     const OutputConfig& config() const noexcept { return config_; }
-    bool stopped() const noexcept { return stopped_; }
     bool requalifying() const noexcept { return requalify_; }
     std::uint32_t streak() const noexcept { return streak_; }
 
 private:
     void latch_requalification() noexcept;
+    void sync_stop() noexcept;
+    bool stop_pending() const noexcept;
 
     OutputConfig config_;
+    std::atomic<bool> stop_{false};
+    std::atomic<std::uint32_t> stop_generation_{0}; // incremented by each stop request
+    std::uint32_t seen_generation_ = 0;             // owner thread only
     std::uint64_t last_fresh_us_ = 0;
     std::uint64_t last_streak_us_ = 0;
     std::uint64_t ramp_start_us_ = 0;
@@ -93,7 +116,18 @@ private:
     bool has_fresh_ = false;
     bool requalify_ = true; // nothing moves before the first qualification
     bool ramp_active_ = false;
-    bool stopped_ = false;
+};
+
+// Counts link interruptions longer than lost_us (D-21 link quality: at most one per 10 min):
+// transitions into LINK_LOST after the output had been ACTIVE. Feed it every evaluated state.
+class LinkLossCounter {
+public:
+    void observe(DriverState state) noexcept;
+    std::uint64_t count() const noexcept { return count_; }
+
+private:
+    std::uint64_t count_ = 0;
+    bool armed_ = false;
 };
 
 } // namespace treadmill

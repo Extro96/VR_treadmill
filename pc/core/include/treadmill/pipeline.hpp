@@ -1,6 +1,14 @@
 // Receive-side pipeline: datagram -> decoder -> session/sequence -> row quality ->
 // rotation_core speed -> freshness estimate -> D-21 output state machine.
 // All storage is owned by the object (no allocation after construction).
+//
+// Threading contract (the SteamVR driver calls ingest() on a receiver thread and output() on
+// the frame thread):
+//   * set_stop() / stop_requested() are lock-free and callable from any thread; output() reads
+//     the stop flag first, so an explicit stop forces speed 0 without taking any lock.
+//   * ingest(), output(), init(), age_summary() and the stats accessors share mutable state and
+//     must be called by a single owner thread or under one mutex provided by the caller (the
+//     work under that mutex is bounded and allocation-free).
 #pragma once
 
 #include <array>
@@ -29,7 +37,7 @@ enum class IngestResult : std::uint8_t {
     DecodeError,
     Duplicate,
     Older,
-    PreviousSession,
+    SessionCandidate, // unconfirmed new session or restart: not used for output
     InvalidRow,      // counted as absent
     EstimatorError,  // rotation_core rejected the row: counted as absent
     Stale,           // relative age > 100 ms: counted as absent
@@ -67,7 +75,9 @@ public:
     bool init(const PipelineConfig& config) noexcept;
 
     IngestResult ingest(const std::uint8_t* data, std::size_t size, std::uint64_t arrival_us) noexcept;
+    // Any thread, lock-free.
     void set_stop(std::uint64_t now_us, bool stop) noexcept { state_.set_stop(now_us, stop); }
+    bool stop_requested() const noexcept { return state_.stop_requested(); }
 
     PipelineOutput output(std::uint64_t now_us) const noexcept;
 

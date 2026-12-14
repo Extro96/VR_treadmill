@@ -327,6 +327,10 @@ Au 1er décembre 2026, la remise concerne les sources implémentées et les cont
 
 Justification : acquisition à 100 Hz, flux UDP mesuré le 14 décembre à 99 trames par seconde sans intervalle supérieur à 66–88 ms sur un lien propre, et retour au repos de l’estimateur confirmé environ 260 ms après la dernière variation brute. Toute modification de ces seuils suit la même autorité et conserve cet historique.
 
+### D-21 — Précisions d’interprétation validées
+
+**Autorité utilisateur, 14 décembre 2026** (« ok »), sans changer les seuils ci-dessus. La règle « une mesure âgée de plus de 100 ms ne fait jamais avancer le joueur » s’applique à l’âge estimé au moment de la réception : une mesure arrivée trop vieille est ignorée. Pendant la décroissance de 50 à 250 ms, c’est la durée sans mesure fraîche, mesurée sur l’horloge de réception du PC, qui gouverne. Après le relâchement d’un arrêt, le mouvement exige à nouveau trois mesures valides consécutives puis la rampe d’environ 100 ms, comme après une coupure. L’âge reste une estimation tant qu’aucune sonde d’horloge n’existe dans le firmware ; les objectifs de fraîcheur 20 ms / 50 ms restent donc non qualifiables à ce stade.
+
 ## D-22 — Architecture du driver PC : injection dans le stick gauche, récepteur intégré
 
 **Autorité utilisateur, 14 décembre 2026** : « Je confirme car ces jeux seront ma référence de validation in-game ».

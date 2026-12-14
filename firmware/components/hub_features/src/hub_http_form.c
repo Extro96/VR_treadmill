@@ -1,8 +1,8 @@
 /**
- * \file onboard_hub_form.c
+ * \file hub_http_form.c
  * \brief Bounded urlencoded parsing and validation for the configuration hub.
  */
-#include "onboard_hub_form.h"
+#include "hub_http_form.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -85,44 +85,57 @@ static hub_form_status_t prv_walk(const char* body, size_t length, prv_field_cb 
     return st;
 }
 
+typedef struct
+{
+    const char* name;
+    int32_t lo;
+    int32_t hi;
+} prv_bound_t;
+
+/* Order matches the switch in prv_profile_field. */
+static const prv_bound_t prv_bounds[] = {
+    {"direction", 0, 1},
+    {"roller_diameter_um", 10000, 100000},
+    {"full_scale_mm_s", 100, 5000},
+    {"max_injection_permille", 0, 1000},
+    {"sprint_threshold_mm_s", 0, 5000},
+};
+
 static hub_form_status_t prv_profile_field(const char* key, const char* value, void* ctx, const char** bad)
 {
-    hub_profile_t* pr = (hub_profile_t*)ctx;
-    hub_form_status_t st = HUB_FORM_OK;
+    hub_treadmill_profile_t* pr = (hub_treadmill_profile_t*)ctx;
+    hub_form_status_t st = HUB_FORM_UNKNOWN_FIELD;
+    size_t i;
     int32_t v = 0;
-    if (strcmp(key, "direction") == 0)
+    *bad = "field";
+    for (i = 0U; (i < (sizeof(prv_bounds) / sizeof(prv_bounds[0]))) && (st == HUB_FORM_UNKNOWN_FIELD); i++)
     {
-        if ((prv_int(value, -1, 1, &v) == 1) && (v != 0)) { pr->direction = (int8_t)v; }
-        else { st = HUB_FORM_OUT_OF_RANGE; *bad = "direction"; }
+        if (strcmp(key, prv_bounds[i].name) == 0)
+        {
+            *bad = prv_bounds[i].name;
+            st = HUB_FORM_OUT_OF_RANGE;
+            if (prv_int(value, prv_bounds[i].lo, prv_bounds[i].hi, &v) == 1)
+            {
+                st = HUB_FORM_OK;
+                *bad = NULL;
+                switch (i)
+                {
+                    case 0U: pr->direction = (v == 1) ? HUB_DIRECTION_REVERSED : HUB_DIRECTION_NORMAL; break;
+                    case 1U: pr->roller_diameter_um = (uint32_t)v; break;
+                    case 2U: pr->full_scale_mm_s = (uint32_t)v; break;
+                    case 3U: pr->max_injection_permille = (uint16_t)v; break;
+                    default: pr->sprint_threshold_mm_s = (uint32_t)v; break;
+                }
+            }
+        }
     }
-    else if (strcmp(key, "roller_diameter_um") == 0)
-    {
-        if (prv_int(value, 10000, 100000, &v) == 1) { pr->roller_diameter_um = (uint32_t)v; }
-        else { st = HUB_FORM_OUT_OF_RANGE; *bad = "roller_diameter_um"; }
-    }
-    else if (strcmp(key, "stick_gain_milli") == 0)
-    {
-        if (prv_int(value, 100, 5000, &v) == 1) { pr->stick_gain_milli = (uint16_t)v; }
-        else { st = HUB_FORM_OUT_OF_RANGE; *bad = "stick_gain_milli"; }
-    }
-    else if (strcmp(key, "max_injection_milli") == 0)
-    {
-        if (prv_int(value, 100, 1000, &v) == 1) { pr->max_injection_milli = (uint16_t)v; }
-        else { st = HUB_FORM_OUT_OF_RANGE; *bad = "max_injection_milli"; }
-    }
-    else if (strcmp(key, "sprint_speed_mm_s") == 0)
-    {
-        if (prv_int(value, 0, 5000, &v) == 1) { pr->sprint_speed_mm_s = (uint16_t)v; }
-        else { st = HUB_FORM_OUT_OF_RANGE; *bad = "sprint_speed_mm_s"; }
-    }
-    else { st = HUB_FORM_UNKNOWN_FIELD; *bad = "field"; }
     return st;
 }
 
-hub_form_status_t hub_form_parse_profile(const char* body, size_t length, const hub_profile_t* current,
-                                         hub_profile_t* out, const char** bad_field)
+hub_form_status_t hub_form_parse_profile(const char* body, size_t length, const hub_treadmill_profile_t* current,
+                                         hub_treadmill_profile_t* out, const char** bad_field)
 {
-    hub_profile_t work = *current;
+    hub_treadmill_profile_t work = *current;
     hub_form_status_t st = prv_walk(body, length, prv_profile_field, &work, bad_field);
     if (st == HUB_FORM_OK) { *out = work; }
     return st;
@@ -135,13 +148,13 @@ static hub_form_status_t prv_wifi_field(const char* key, const char* value, void
     size_t n = strlen(value);
     if (strcmp(key, "ssid") == 0)
     {
-        if ((n == 0U) || (n > HUB_SSID_MAX)) { st = HUB_FORM_OUT_OF_RANGE; *bad = "ssid"; }
+        if ((n == 0U) || (n > HUB_WIFI_SSID_MAX)) { st = HUB_FORM_OUT_OF_RANGE; *bad = "ssid"; }
         else { memcpy(c->ssid, value, n + 1U); }
     }
     else if (strcmp(key, "password") == 0)
     {
         /* WPA2: empty (open network) or 8..63 printable, or 64 hex. */
-        if ((n != 0U) && ((n < 8U) || (n > HUB_PASSWORD_MAX))) { st = HUB_FORM_OUT_OF_RANGE; *bad = "password"; }
+        if ((n != 0U) && ((n < 8U) || (n > HUB_WIFI_PASS_MAX))) { st = HUB_FORM_OUT_OF_RANGE; *bad = "password"; }
         else { memcpy(c->password, value, n + 1U); }
     }
     else { st = HUB_FORM_UNKNOWN_FIELD; *bad = "field"; }
@@ -161,13 +174,13 @@ hub_form_status_t hub_form_parse_wifi(const char* body, size_t length, hub_wifi_
     return st;
 }
 
-int32_t hub_form_profile_json(const hub_profile_t* p, char* out, size_t capacity)
+int32_t hub_form_profile_json(const hub_treadmill_profile_t* p, char* out, size_t capacity)
 {
     int n = snprintf(out, capacity,
                      "{\"schema\":\"profile/1\",\"direction\":%d,\"roller_diameter_um\":%lu,"
-                     "\"stick_gain_milli\":%u,\"max_injection_milli\":%u,\"sprint_speed_mm_s\":%u}",
-                     (int)p->direction, (unsigned long)p->roller_diameter_um, (unsigned)p->stick_gain_milli,
-                     (unsigned)p->max_injection_milli, (unsigned)p->sprint_speed_mm_s);
+                     "\"full_scale_mm_s\":%lu,\"max_injection_permille\":%u,\"sprint_threshold_mm_s\":%lu}",
+                     (int)p->direction, (unsigned long)p->roller_diameter_um, (unsigned long)p->full_scale_mm_s,
+                     (unsigned)p->max_injection_permille, (unsigned long)p->sprint_threshold_mm_s);
     return ((n < 0) || ((size_t)n >= capacity)) ? -1 : (int32_t)n;
 }
 

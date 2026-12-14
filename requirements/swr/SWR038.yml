@@ -20,7 +20,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09 ; D-25
 status: solution_proposee_a_valider
 text: |
   Le firmware doit conserver dans un espace NVS propre (tvr_cfg) quatre enregistrements versionnés avec CRC : identifiants Wi-Fi, profil tapis, profil jeu et réglages de l’appareil (luminosité de la LED). Chaque écriture est atomique : l’ancienne version reste valide si une coupure survient. La persistance Wi-Fi du SDK reste désactivée et la NVS n’est jamais effacée automatiquement ; une NVS illisible conduit au mode de mise en service avec un message dans le hub et l’état LED de défaut. Le mot de passe Wi-Fi n’est jamais renvoyé ni journalisé. Les identifiants compilés des builds de banc ne servent que si la NVS n’en contient pas. Sans chiffrement de la flash, la lisibilité physique du secret est une limite documentée. Les tampons propres restent statiques (D-09).

@@ -1,5 +1,5 @@
 active: true
-authority: architecte_proposition
+authority: utilisateur
 derived: false
 doc:
   by: Projet Treadmill VR
@@ -18,8 +18,8 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09
-status: solution_proposee_a_valider
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09 ; D-25
+status: solution_validee_utilisateur
 text: |
   Un appui court de 1 à 3 s sur le bouton, ou le bouton du hub en mise en service, ouvre une fenêtre WPS PBC de 2 min signalée par la LED. Les identifiants obtenus suivent SWR041 : enregistrés après obtention d’une adresse. Le résultat (succès, échec, expiration, chevauchement de sessions PBC) est signalé par la LED et, si un client est connecté au portail, dans le hub. Aucun code PIN n’est proposé. Si le SDK épinglé ne permet pas WPS en AP+STA, l’AP est suspendu pendant la fenêtre. La compatibilité avec la box de l’utilisateur est à vérifier ; WPS absent ou désactivé laisse le portail captif comme chemin complet.
 verification: |

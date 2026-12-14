@@ -383,8 +383,9 @@ dépend du PC, de SteamVR ou de la manette reste dans `steamvr.vrsettings` :
 adresse de l’ESP32, interrupteur `injection_enabled`, main et axes ciblés,
 cadence, débogage. Les seuils D-21 restent des constantes du driver.
 
-**Canal.** TCP 8083 sur l’ESP32, **accepté par l’utilisateur sous condition
-de ne pas dégrader les performances (U11)**. Le driver ouvre la connexion
+**Canal.** TCP 8083 sur l’ESP32, **validé par l’utilisateur (U12)** après
+chiffrage de son coût ; la non-dégradation demandée en U11 reste un critère
+de vérification (TST038). Le driver ouvre la connexion
 et la garde ; l’ESP32 y pousse le profil (`PROF`) à la connexion et après
 chaque modification ; le driver acquitte l’application (`PACK`). La vie du
 lien passe par l’abonnement `US01` existant : aucun trafic TCP en régime
@@ -400,3 +401,24 @@ prioritaire.
 
 **Autorité requise.** Utilisateur pour le détail. Rien n’est implémenté
 avant sa validation.
+
+## D-25 — Mise en service sans application ni Bluetooth, AS5600 en 3,3 V
+
+**Autorité utilisateur, 14 décembre 2026 (U10 à U12)** : « On garde le
+3.3V. On passe sur ta proposition pour le TCP et on abandonne le Bluetooth
+pour rester sur ta proposition. »
+
+- Mise en service par point d’accès **ouvert** et portail captif, plus WPS
+  par appui court sur le bouton. Aucune application, aucune pile Bluetooth
+  (REQ029, SWR052, SWR053). Raison : le Bluetooth sans application ne
+  couvre pas l’iPhone et demande une partition plus grande et environ
+  90 Ko de RAM pendant la mise en service.
+- Bouton maintenu 10 s : retour en point d’accès ; LED RGB adressable
+  d’état (REQ030, REQ031).
+- AS5600 alimenté en **3,3 V** : AGC de 0 à 128 ; le 5 V n’apporte pas de
+  précision et imposerait un adaptateur de niveau I²C.
+
+Restent ouverts : délais de repli, broches et modèle de la LED et du
+bouton, séquences de la LED, compatibilité WPS avec la box. Rien n’est
+implémenté par cette décision.
+

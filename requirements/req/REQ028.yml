@@ -16,7 +16,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 (questions) ; U10 (premier jet validé, canal TCP demandé) ; U11 (TCP accepté sous condition de coût) ; D-24 ; docs/conception-detaillee/hub-configuration.md §6
+  U08 (questions) ; U10 ; U11 ; U12 (canal TCP validé) ; D-24 ; docs/conception-detaillee/hub-configuration.md §6
 status: derive_propose
 text: |
   Chaque réglage doit avoir un seul propriétaire, l’ESP32 ou le driver, documenté. Les réglages détenus par l’ESP32 et utilisés par le driver doivent lui parvenir automatiquement dès l’établissement de la liaison et après chaque modification, par un canal dédié à livraison garantie (TCP, U10), sans compromettre l’arrêt prioritaire de D-21. L’orientation est validée comme premier jet par l’utilisateur ; son détail reste à valider.

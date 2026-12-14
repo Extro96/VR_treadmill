@@ -1,5 +1,5 @@
 active: true
-authority: architecte_proposition
+authority: utilisateur
 derived: false
 doc:
   by: Projet Treadmill VR
@@ -18,9 +18,9 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
-status: solution_proposee_a_valider
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09 ; D-25
+status: solution_validee_utilisateur
 text: |
-  Canal accepté sous condition de coût (U11) ; détail D-24 à valider. L’ESP32 écoute en TCP 8083, en station seulement, et accepte un seul client, provenant de l’adresse de l’abonné US01 courant. Le driver ouvre la connexion dès la première trame UD01 valide et la rouvre après 1 s, 2 s puis toutes les 5 s en cas d’échec. Messages binaires à taille fixe, décodés champ par champ, en-tête TC01 avec type, longueur et session UDP : PROF (ESP32 → PC : schéma, génération non nulle incrémentée à chaque écriture, valeurs à largeur fixe, CRC-32), PACK (PC → ESP32 : génération et verdict APPLIQUE, DIFFERE_EN_MOUVEMENT, REFUSE_BORNES ou SCHEMA_INCONNU ; un profil différé reçoit un second PACK à son application). Aucun message périodique : l’ESP32 ferme la connexion quand l’abonnement US01 expire (3 s). L’ESP32 envoie PROF à l’acceptation puis après chaque écriture. Un nouveau boot_id ferme la connexion. Le flux UD01 reste en UDP et inchangé ; une perte du lien TCP n’arrête ni le flux ni le mouvement. Budget : aucune tâche nouvelle (sockets non bloquantes dans le service réseau existant, cœur 1), deux tampons statiques de 128 octets, CONFIG_LWIP_MAX_SOCKETS porté de 8 à 10, aucun trafic TCP en régime établi ; inventaire D-09 mis à jour. Une connexion ouverte par l’ESP32 vers un serveur du driver est écartée à cause du pare-feu Windows. Toute évolution suit D-03.
+  Canal validé par l’utilisateur (U12) après chiffrage de son coût (U11). L’ESP32 écoute en TCP 8083, en station seulement, et accepte un seul client, provenant de l’adresse de l’abonné US01 courant. Le driver ouvre la connexion dès la première trame UD01 valide et la rouvre après 1 s, 2 s puis toutes les 5 s en cas d’échec. Messages binaires à taille fixe, décodés champ par champ, en-tête TC01 avec type, longueur et session UDP : PROF (ESP32 → PC : schéma, génération non nulle incrémentée à chaque écriture, valeurs à largeur fixe, CRC-32), PACK (PC → ESP32 : génération et verdict APPLIQUE, DIFFERE_EN_MOUVEMENT, REFUSE_BORNES ou SCHEMA_INCONNU ; un profil différé reçoit un second PACK à son application). Aucun message périodique : l’ESP32 ferme la connexion quand l’abonnement US01 expire (3 s). L’ESP32 envoie PROF à l’acceptation puis après chaque écriture. Un nouveau boot_id ferme la connexion. Le flux UD01 reste en UDP et inchangé ; une perte du lien TCP n’arrête ni le flux ni le mouvement. Budget : aucune tâche nouvelle (sockets non bloquantes dans le service réseau existant, cœur 1), deux tampons statiques de 128 octets, CONFIG_LWIP_MAX_SOCKETS porté de 8 à 10, aucun trafic TCP en régime établi ; inventaire D-09 mis à jour. Une connexion ouverte par l’ESP32 vers un serveur du driver est écartée à cause du pare-feu Windows. Toute évolution suit D-03.
 verification: |
   TST038 ; aucun essai matériel/runtime revendiqué.

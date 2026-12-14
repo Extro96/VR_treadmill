@@ -18,7 +18,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09 ; D-25
 status: solution_proposee_a_valider
 text: |
   Les états, couleurs, rythmes et priorités sont ceux de la table constante de la conception (§8), proposés à valider sur le montage. Un seul état est affiché, le plus prioritaire ; défaut fatal, bouton maintenu, défaut capteur et défaut d’aimant l’emportent toujours sur les états réseau et de mouvement. Chaque état combine une couleur et un rythme distincts. Le hub affiche le nom et le code de l’état courant et la console série journalise chaque changement.

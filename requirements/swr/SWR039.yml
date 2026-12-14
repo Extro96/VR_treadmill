@@ -19,7 +19,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09 ; D-25
 status: solution_proposee_a_valider
 text: |
   Au démarrage, sans identifiants, le firmware entre en AP_SETUP. Avec identifiants, il tente la station ; sans adresse IP au bout de 60 s proposés, il entre en AP_SETUP. Après une perte de lien en station, il applique le cycle de reconnexion de SWR032 et n’entre en AP_SETUP qu’après 5 min proposés sans adresse. En AP_SETUP sans client associé, il réessaie les identifiants enregistrés toutes les 5 min ; il ne le fait pas tant qu’un client est associé. Le hub et le bouton maintenu 10 s (SWR056) permettent aussi un retour explicite en mise en service. L’acquisition reste opérationnelle dans tous les modes.

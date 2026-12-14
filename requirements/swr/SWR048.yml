@@ -17,7 +17,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09 ; D-25
 status: solution_proposee_a_valider
 text: |
   Proposition D-24 à valider. ESP32 : identifiants Wi-Fi, nom d’appareil, direction de montage, diamètre du rouleau, pleine échelle du stick, injection maximale et paramètres de sprint. Driver : adresse de l’ESP32, port local, injection_enabled, main et chemins d’axes, toucher forcé, cadence de republication, débogage et journaux. Les seuils D-21 restent des constantes non configurables. Le driver convertit la vitesse en profondeur de stick ; l’ESP32 ne calcule pas l’injection.

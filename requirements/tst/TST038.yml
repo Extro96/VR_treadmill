@@ -11,7 +11,7 @@ header: |
   Canal de configuration TCP
 level: 1.37
 links:
-- SWR049: rFWP4Bl25MOEuivXOLygLK09B5HSfqHcu3CUFja4Z40=
+- SWR049: HqLOZDw3cdXem0AlPxgLdbCFuzeBlYCgF38Z-tkz8gg=
 - SWR050: HEwz-RDnhyrOWSp_z7HFUKfLLuTNWTZndT-J4ELJ4hY=
 normative: true
 phase: hub_configuration

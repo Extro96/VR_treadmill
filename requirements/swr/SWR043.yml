@@ -17,7 +17,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §3 ; D-09
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §3 ; D-09 ; D-25
 status: solution_proposee_a_valider
 text: |
   En mode AP, le serveur DHCP annonce l’option 114 (RFC 8910) http://192.168.4.1/. Les URL de détection connues (Android /generate_204, Apple /hotspot-detect.html, Windows /connecttest.txt et /ncsi.txt, Firefox /canonical.html et /success.txt) et toute URI inconnue reçoivent 302 vers / avec un court corps. En station, ces redirections sont désactivées et une URI inconnue reçoit 404. Une adresse HTTPS ne peut pas être redirigée : la page de mise en service rappelle l’adresse HTTP.

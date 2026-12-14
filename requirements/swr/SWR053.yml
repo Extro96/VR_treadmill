@@ -1,5 +1,5 @@
 active: true
-authority: architecte_proposition
+authority: utilisateur
 derived: false
 doc:
   by: Projet Treadmill VR
@@ -17,8 +17,8 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09
-status: solution_proposee_a_valider
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09 ; D-25
+status: solution_validee_utilisateur
 text: |
   Chaque chemin de mise en service doit fonctionner avec les seules fonctions intégrées du téléphone ou du PC (navigateur, réglages Wi-Fi) et de la box (bouton WPS). Le provisionnement BLE Espressif, SmartConfig/ESP-Touch, Web Bluetooth et une application maison sont exclus (U10). Wi-Fi Easy Connect (DPP) est noté pour plus tard, faute de prise en charge iOS. Aucune pile Bluetooth n’est embarquée.
 verification: |

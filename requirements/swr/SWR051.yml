@@ -18,7 +18,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09 ; D-25
 status: solution_proposee_a_valider
 text: |
   L’onglet Driver affiche l’adresse de l’abonné UDP actif, l’état de la connexion TCP de configuration, la génération courante du profil, la dernière génération acquittée et son verdict, par exemple « profil 8 en attente : joueur en mouvement ». Ces informations proviennent de l’abonnement et des acquittements PACK ; elles ne demandent aucun autre échange.

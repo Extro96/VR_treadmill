@@ -10,8 +10,9 @@ Source : demandes d’Extro du 14 décembre 2026, consignées en U08 et U09 dans
 [instructions complémentaires](../sources/instructions-complementaires.md),
 puis arbitrages d’Extro du même jour (U10) : AP ouvert, bouton de 10 s, LED
 RGB adressable, aucune application, AS5600 alimenté en 3,3 V, canal de
-configuration en TCP. La répartition des réglages (section 6, D-24) est
-validée comme premier jet ; son détail reste à valider.
+configuration en TCP. Validation finale du même jour (U12, D-25) : 3,3 V
+conservé, canal TCP ouvert par le driver retenu, Bluetooth abandonné. Le
+reste de la table D-24 (section 6) reste à valider.
 
 ## 1. Point de départ
 
@@ -538,10 +539,13 @@ Tranché par Extro le 14 décembre 2026 (U10) :
 - D-24 validée comme **premier jet**, avec un **canal de configuration en
   TCP**.
 
+Tranché ensuite (U12, D-25) : AS5600 en 3,3 V conservé, canal TCP ouvert
+par le driver retenu, Bluetooth abandonné.
+
 Encore ouverts :
 
-1. **Détail de D-24** : table du §6. Le canal TCP ouvert par le driver est
-   accepté sous condition de coût (U11), à confirmer par mesure (TST038).
+1. **Détail de D-24** : table du §6. Le canal TCP est retenu (U12) ; sa
+   non-dégradation reste à mesurer (TST038).
 2. **Délais de repli** : 60 s au démarrage et 5 min après une perte.
 3. **Broches** du bouton et de la LED, modèle de LED et adaptation de
    niveau.

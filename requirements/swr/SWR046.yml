@@ -1,5 +1,5 @@
 active: true
-authority: architecte_proposition
+authority: utilisateur
 derived: false
 doc:
   by: Projet Treadmill VR
@@ -18,8 +18,8 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §7 ; D-09
-status: solution_proposee_a_valider
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §7 ; D-09 ; D-25
+status: solution_validee_utilisateur
 text: |
   La tâche d’acquisition, seule propriétaire du bus I²C, planifie une lecture de AGC (0x1A) et MAGNITUDE (0x1B–0x1C) à 10 Hz au plus, dans un créneau qui ne retarde pas la lecture d’angle suivante et respecte le budget de transaction de 2 ms. Son échec n’invalide pas l’angle et est compté séparément. L’AS5600 est alimenté en 3,3 V (U10) : le maximum de l’AGC vaut 128, valeur portée par le contrat matériel de la carte ; le raccordement VDD3V3–VDD5V du breakout reste à vérifier.
 verification: |

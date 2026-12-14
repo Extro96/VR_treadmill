@@ -134,3 +134,16 @@ condition est chiffrée dans la conception (§6) et devient un critère de
 TST038. Le 3,3 V est conservé. Le Bluetooth reste écarté tant que
 l’utilisateur ne le redemande pas ; son coût est documenté (§4).
 
+## U12 — Validation et fusion
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Et bien c'est parfait. On garde le 3.3V. On passe sur ta proposition pour le TCP et on abandonne le Bluetooth pour rester sur ta proposition.
+> Fusionne
+
+Autorité produit : utilisateur. Tranché : AS5600 en 3,3 V ; canal de
+configuration TCP 8083 ouvert par le driver, sans trafic en régime établi
+(SWR049) ; Bluetooth abandonné, mise en service par portail captif et WPS
+(SWR052, SWR053). Fusion de la PR 2 demandée. Le reste de la table D-24 et
+les points listés comme ouverts dans la conception (§10) restent à valider.
+

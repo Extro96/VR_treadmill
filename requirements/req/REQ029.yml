@@ -16,7 +16,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U09 ; U10 ; docs/conception-detaillee/hub-configuration.md §4
+  U09 ; U10 ; U12 (Bluetooth abandonné) ; D-25 ; docs/conception-detaillee/hub-configuration.md §4
 status: impose
 text: |
   L’utilisateur doit pouvoir raccorder l’ESP32 à son réseau depuis son téléphone sans installer d’application, et en aucun cas une application tierce (U10) : seuls le navigateur, les réglages Wi-Fi du téléphone et les fonctions de la box sont admis. Un chemin sans saisie du mot de passe, à la manière d’un appareil connecté grand public, est recherché lorsque la box le permet.

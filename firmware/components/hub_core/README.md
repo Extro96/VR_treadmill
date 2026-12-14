@@ -5,7 +5,7 @@ Base commune du hub de configuration (REQ024-029, SWR038-053, D-24/D-25).
 - `hub_profile.h` : profil tapis (direction, diamètre, pleine échelle, max injection, sprint)
   et identifiants Wi-Fi ; validation et blob NVS versionné (host-testable).
   Stockage NVS dans `hub_profile_store_nvs.c` (namespace `hub`).
-- `hub_state.h` : chaque module ne pose que des **faits** (`HUB_FLAG_*`) ;
+- `hub_state.h` : les 18 états de la conception §8 ; chaque module ne pose que des **faits** (`HUB_FLAG_*`) ;
   l'état global est dérivé par `hub_state_compute()` et publié via `HUB_EVT_STATE_CHANGED`.
 - `hub_event.h` : bus pub/sub synchrone, handlers non bloquants, jamais depuis une ISR.
 

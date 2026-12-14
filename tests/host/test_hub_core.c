@@ -51,28 +51,40 @@ static void test_profile(void)
 
 static void test_state_and_events(void)
 {
+    const uint32_t sta = HUB_FLAG_BOOTED | HUB_FLAG_HAS_CREDENTIALS | HUB_FLAG_STA_CONNECTED;
     hub_event_reset();
     hub_state_reset();
+    s_calls = 0;
     CHECK(hub_event_subscribe(HUB_EVT_STATE_CHANGED, on_event, NULL));
     CHECK(hub_state_get() == HUB_STATE_BOOT);
     hub_state_set_flag(HUB_FLAG_BOOTED, true);
-    CHECK(hub_state_get() == HUB_STATE_SETUP_AP);
-    CHECK(s_calls == 1 && s_last.arg == HUB_STATE_SETUP_AP && s_last.aux == HUB_STATE_BOOT);
+    CHECK(hub_state_get() == HUB_STATE_AP_IDLE);
+    CHECK(s_calls == 1 && s_last.arg == HUB_STATE_AP_IDLE && s_last.aux == HUB_STATE_BOOT);
     hub_state_set_flag(HUB_FLAG_AP_ACTIVE, true); /* no state change */
     CHECK(s_calls == 1);
-    hub_state_set_flag(HUB_FLAG_STA_CONNECTED, true);
-    CHECK(hub_state_get() == HUB_STATE_STA_CONNECTED);
-    hub_state_set_flag(HUB_FLAG_DRIVER, true);
-    hub_state_set_flag(HUB_FLAG_MOVING, true);
-    CHECK(hub_state_get() == HUB_STATE_STREAMING);
-    hub_state_set_flag(HUB_FLAG_SENSOR_FAULT, true);
-    CHECK(hub_state_get() == HUB_STATE_SENSOR_FAULT);
-    CHECK(strcmp(hub_state_name(HUB_STATE_SENSOR_FAULT), "sensor_fault") == 0);
-    CHECK(hub_state_compute(HUB_FLAG_BOOTED | HUB_FLAG_HAS_CREDENTIALS) == HUB_STATE_STA_CONNECTING);
+    hub_state_set_flag(HUB_FLAG_PORTAL_CLIENT, true);
+    CHECK(hub_state_get() == HUB_STATE_AP_CLIENT);
     CHECK(hub_event_unsubscribe(HUB_EVT_STATE_CHANGED, on_event, NULL));
-    hub_state_set_flag(HUB_FLAG_ERROR, true);
-    CHECK(s_calls == 5);
+    hub_state_set_flag(HUB_FLAG_FATAL, true);
+    CHECK(s_calls == 2);
     CHECK(!hub_event_subscribe(HUB_EVT_COUNT, on_event, NULL));
+
+    CHECK(hub_state_compute(HUB_FLAG_BOOTED | HUB_FLAG_HAS_CREDENTIALS) == HUB_STATE_STA_CONNECTING);
+    CHECK(hub_state_compute(sta) == HUB_STATE_STA_CONNECTED);
+    CHECK(hub_state_compute(sta | HUB_FLAG_DRIVER) == HUB_STATE_DRIVER_READY);
+    CHECK(hub_state_compute(sta | HUB_FLAG_DRIVER | HUB_FLAG_MOVING) == HUB_STATE_MOVING);
+    CHECK(hub_state_compute(sta | HUB_FLAG_DRIVER | HUB_FLAG_MOVING | HUB_FLAG_PROFILE_PENDING)
+          == HUB_STATE_PROFILE_PENDING);
+    CHECK(hub_state_compute(sta | HUB_FLAG_MOVING | HUB_FLAG_MAGNET_FAULT) == HUB_STATE_MAGNET_FAULT);
+    CHECK(hub_state_compute(sta | HUB_FLAG_MAGNET_TEST) == HUB_STATE_MAGNET_TEST);
+    CHECK(hub_state_compute(HUB_FLAG_BOOTED | HUB_FLAG_AP_ACTIVE | HUB_FLAG_CREDENTIAL_TRIAL)
+          == HUB_STATE_CREDENTIAL_TRIAL);
+    CHECK(hub_state_compute(HUB_FLAG_BOOTED | HUB_FLAG_TRIAL_FAILED | HUB_FLAG_WPS_ACTIVE)
+          == HUB_STATE_TRIAL_FAILED);
+    CHECK(hub_state_compute(HUB_FLAG_SENSOR_FAULT | HUB_FLAG_RESET_COUNTDOWN) == HUB_STATE_RESET_COUNTDOWN);
+    CHECK(hub_state_compute(HUB_FLAG_SENSOR_FAULT) == HUB_STATE_SENSOR_FAULT);
+    CHECK(strcmp(hub_state_name(HUB_STATE_STA_CONNECTED), "sta_connected") == 0);
+    CHECK(HUB_STATE_COUNT == 18);
 }
 
 int main(void)

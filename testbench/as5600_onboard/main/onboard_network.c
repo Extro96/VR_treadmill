@@ -50,25 +50,20 @@
 
 /* ---------------------------- RESOURCE DEFINES ---------------------------- */
 
-#define SDK_ZERO UINT32_C(0)                 /* Empty count, index or socket option result. */
-#define SDK_ONE UINT32_C(1)                  /* Single client or one bounded increment. */
-#define SDK_SSID_BYTES UINT32_C(32)          /* Maximum station SSID byte length. */
-#define SDK_PASSWORD_BYTES UINT32_C(64)      /* Maximum SDK password array capacity. */
-#define SDK_ABI_BYTES UINT32_C(4)            /* ESP32 SDK native integer and size width. */
-#define SDK_BYTE_BITS UINT32_C(8)            /* Wire and SDK byte width required by this adapter. */
-#define SDK_WIFI_RX_STATIC UINT32_C(6)       /* Pinned SDK static receive buffers. */
-#define SDK_WIFI_RX_DYNAMIC UINT32_C(8)      /* Pinned SDK dynamic receive buffer ceiling. */
-#if defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Allow a larger transmit queue for the UDP-only profile. */
-#define SDK_WIFI_TX_DYNAMIC UINT32_C(24)     /* UDP-only SDK dynamic transmit buffer ceiling. */
-#else                                        /* Preserve the qualified limits for builds with HTTP. */
-#define SDK_WIFI_TX_DYNAMIC UINT32_C(16)     /* Mixed-profile SDK dynamic transmit buffer ceiling. */
-#endif                                       /* defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
-#define SDK_ATOMIC_ALWAYS UINT32_C(2)        /* C11 atomic operations are always lock-free. */
+#define SDK_ZERO UINT32_C(0)             /* Empty count, index or socket option result. */
+#define SDK_ONE UINT32_C(1)              /* Single client or one bounded increment. */
+#define SDK_SSID_BYTES UINT32_C(32)      /* Maximum station SSID byte length. */
+#define SDK_PASSWORD_BYTES UINT32_C(64)  /* Maximum SDK password array capacity. */
+#define SDK_ABI_BYTES UINT32_C(4)        /* ESP32 SDK native integer and size width. */
+#define SDK_BYTE_BITS UINT32_C(8)        /* Wire and SDK byte width required by this adapter. */
+#define SDK_WIFI_RX_STATIC UINT32_C(10)  /* Pinned SDK static receive buffers (SDK default). */
+#define SDK_WIFI_RX_DYNAMIC UINT32_C(32) /* Pinned SDK dynamic receive buffer ceiling (SDK default). */
+#define SDK_WIFI_TX_DYNAMIC UINT32_C(32) /* SDK dynamic transmit buffer ceiling, both profiles (SDK default). */
+#define SDK_ATOMIC_ALWAYS UINT32_C(2)    /* C11 atomic operations are always lock-free. */
 
 #if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* HTTP server resource and wire limits. */
 /* ------------------------------- HTTP DEFINES ----------------------------- */
 
-#define SDK_INVALID_FD INT32_C(-1)            /* No socket is assigned to the static session slot. */
 #define SDK_HTTP_PORT UINT16_C(80)            /* Local diagnostics TCP port. */
 #define SDK_HTTP_BACKLOG UINT16_C(4)          /* Pending TCP connections allowed by the HTTP listener. */
 #define SDK_HTTP_HANDLERS UINT16_C(4)         /* Page, dashboard script, snapshot and capture handlers. */
@@ -108,8 +103,9 @@ _Static_assert(CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM == SDK_WIFI_RX_STATIC, "Wi-F
 _Static_assert(CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM == SDK_WIFI_RX_DYNAMIC, "Wi-Fi dynamic receive profile mismatch");
 _Static_assert(CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM == SDK_WIFI_TX_DYNAMIC, "Wi-Fi dynamic transmit profile mismatch");
 #if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Check the optional HTTP server's configured limits. */
-_Static_assert(CONFIG_LWIP_MAX_SOCKETS >= (SDK_ONE + SDK_HTTP_INTERNAL_SOCKETS + ONBOARD_STREAM_SOCKETS),
-               "The HTTP server and capture stream require six sockets");
+_Static_assert(CONFIG_LWIP_MAX_SOCKETS >= (ONBOARD_HTTP_SESSIONS + SDK_HTTP_INTERNAL_SOCKETS + ONBOARD_STREAM_SOCKETS),
+               "The HTTP sessions, server and capture stream require eight sockets");
+_Static_assert(SDK_HTTP_BACKLOG >= ONBOARD_HTTP_SESSIONS, "The listener backlog must cover every session slot");
 _Static_assert(CONFIG_HTTPD_MAX_REQ_HDR_LEN == SDK_HTTP_HEADER_LIMIT, "HTTP header profile mismatch");
 _Static_assert(CONFIG_HTTPD_MAX_URI_LEN == SDK_HTTP_URI_LIMIT, "HTTP URI profile mismatch");
 #else                                               /* UDP-only builds own only the capture stream sockets. */
@@ -175,8 +171,7 @@ typedef struct
     httpd_handle_t server;                      /*!< Service-owned SDK HTTP handle. */
     onboard_atomic_t accepting;                 /*!< Service-to-HTTP admission flag. */
     onboard_atomic_t expiry_pending;            /*!< Single queued HTTP expiry job. */
-    int64_t session_deadline_us;                /*!< HTTP-only fixed session expiry. */
-    int32_t session_fd;                         /*!< HTTP-only session descriptor. */
+    onboard_sessions_t sessions;                /*!< HTTP-only static session slots, each with a fixed expiry. */
     uint32_t expiry_queue_failures;             /*!< Service-only bounded observation. */
     uint32_t json_length;                       /*!< HTTP-only completed response width. */
     uint8_t json[ONBOARD_JSON_BYTES];           /*!< HTTP-only response body. */
@@ -218,13 +213,8 @@ static void prv_event(void* parameter, esp_event_base_t base, int32_t id, void* 
 /*                             PRIVATE VARIABLES                              */
 /******************************************************************************/
 
-#if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* The HTTP session starts without a socket. */
-/** \brief Statically retained network context and initial HTTP session state. */
-static network_t sdk = {.session_fd = SDK_INVALID_FD};
-#else  /* The UDP-only network lifecycle starts with the driver stopped. */
-/** \brief Statically retained UDP-only network context. */
+/** \brief Statically retained network context; zero initialization leaves every HTTP session slot empty. */
 static network_t sdk = {.wifi_started = FALSE};
-#endif /* !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) */
 /** \brief Wi-Fi credentials staged only for the synchronous SDK configuration call. */
 static wifi_config_t wifi_settings = {.sta = {.ssid = {SDK_ZERO}, .password = {SDK_ZERO}}};
 #if !defined(CONFIG_ONBOARD_CAPTURE_UDP_ONLY) /* Embedded HTTP response assets. */
@@ -261,20 +251,20 @@ static int32_t prv_socket_budget(int32_t socket_fd, int32_t option)
 {
     struct timeval timeout = {.tv_sec = SDK_ZERO, .tv_usec = SDK_ZERO};
     int64_t now_us = esp_timer_get_time();
+    int64_t deadline_us = (int64_t)SDK_ZERO;
     uint32_t remaining_us = SDK_ZERO;
     uint32_t timeout_ms = SDK_ZERO;
     int32_t ret = 0;
 
-    /* Bind every partial operation to the sole static session slot. */
-    if (socket_fd != sdk.session_fd)
+    /* Bind every partial operation to the static slot that admitted this socket. */
+    if (onboard_session_deadline(&sdk.sessions, socket_fd, &deadline_us) != (int32_t)SDK_ZERO)
     {
         ret = HTTPD_SOCK_ERR_INVALID;
         (void)shutdown(socket_fd, SHUT_RDWR);
     }
 
     /* Never grant a fresh full timeout after partial progress. */
-    if ((ret == 0) &&
-        (bench_network_deadline_remaining(sdk.session_deadline_us, now_us, &remaining_us) != (int32_t)SDK_ZERO))
+    if ((ret == 0) && (bench_network_deadline_remaining(deadline_us, now_us, &remaining_us) != (int32_t)SDK_ZERO))
     {
         ret = HTTPD_SOCK_ERR_TIMEOUT;
         (void)shutdown(socket_fd, SHUT_RDWR);
@@ -304,7 +294,7 @@ static int32_t prv_socket_budget(int32_t socket_fd, int32_t option)
 /**
  * \brief           Receive one fragment with the immutable session deadline.
  * \param[in]       server: SDK handle, unused by this socket override.
- * \param[in]       socket_fd: Sole admitted socket.
+ * \param[in]       socket_fd: Admitted socket.
  * \param[out]      bytes: SDK-owned native character buffer required by its ABI.
  * \param[in]       length: Native SDK ABI length, statically asserted 32 bits.
  * \param[in]       flags: Native socket flags.
@@ -334,7 +324,7 @@ static int prv_receive(httpd_handle_t server, int socket_fd, char* bytes, size_t
 /**
  * \brief           Send one fragment with the immutable session deadline.
  * \param[in]       server: SDK handle, unused by this socket override.
- * \param[in]       socket_fd: Sole admitted socket.
+ * \param[in]       socket_fd: Admitted socket.
  * \param[in]       bytes: SDK-owned native character buffer required by its ABI.
  * \param[in]       length: Native SDK ABI length, statically asserted 32 bits.
  * \param[in]       flags: Native socket flags.
@@ -362,7 +352,7 @@ static int prv_send(httpd_handle_t server, int socket_fd, const char* bytes, siz
 }
 
 /**
- * \brief           Reserve one static session slot and install both transport overrides.
+ * \brief           Reserve one free static session slot and install both transport overrides.
  * \param[in]       server: SDK server calling from its own task.
  * \param[in]       socket_fd: Newly accepted native socket.
  * \return          `0` on success; SDK closes a rejected session.
@@ -371,22 +361,21 @@ static esp_err_t prv_open(httpd_handle_t server, int socket_fd)
 {
     int32_t ret = 0;
 
-    /* Refuse additional sessions and service-disabled HTTP without borrowing a shared context. */
-    if ((sdk.session_fd != SDK_INVALID_FD) || (atomic_load_explicit(&sdk.accepting, memory_order_acquire) == SDK_ZERO))
+    /* Refuse service-disabled HTTP without borrowing a shared context. */
+    if (atomic_load_explicit(&sdk.accepting, memory_order_acquire) == SDK_ZERO)
     {
         ret = ESP_FAIL;
     }
 
-    /* Establish the deadline before the SDK starts parsing any request bytes. */
-    if (ret == 0)
+    /* Refuse a session beyond the static slots; fix its deadline before the SDK parses any request bytes. */
+    if ((ret == 0) && (onboard_session_admit(&sdk.sessions, socket_fd, esp_timer_get_time()) != (int32_t)SDK_ZERO))
     {
-        ret = bench_network_deadline_start(esp_timer_get_time(), &sdk.session_deadline_us);
+        ret = ESP_FAIL;
     }
 
     /* Install the exact SDK callback ABI; no incompatible function-pointer casts are used. */
     if (ret == 0)
     {
-        sdk.session_fd = socket_fd;
         ret = httpd_sess_set_recv_override(server, socket_fd, prv_receive);
     }
     if (ret == 0)
@@ -414,18 +403,14 @@ static esp_err_t prv_open(httpd_handle_t server, int socket_fd)
  */
 static void prv_close(httpd_handle_t server, int socket_fd)
 {
-    int64_t original_deadline_us = sdk.session_deadline_us;
+    int64_t original_deadline_us = (int64_t)SDK_ZERO;
     int64_t after_close_us = (int64_t)SDK_ZERO;
     int32_t result = (int32_t)SDK_ZERO;
-    bool admitted = (sdk.session_fd == socket_fd) ? TRUE : FALSE;
+    bool admitted = FALSE;
 
     /* Never attach application static memory to SDK-freed session context fields. */
     (void)server;
-    if (admitted == TRUE)
-    {
-        sdk.session_fd = SDK_INVALID_FD;
-        sdk.session_deadline_us = SDK_ZERO;
-    }
+    admitted = onboard_session_release(&sdk.sessions, socket_fd, &original_deadline_us);
     /* Only the return of the actual native close qualifies a successful close age. */
     result = close(socket_fd);
     after_close_us = esp_timer_get_time();
@@ -436,21 +421,23 @@ static void prv_close(httpd_handle_t server, int socket_fd)
 }
 
 /**
- * \brief           Expire a silent session from the sole HTTP owner task.
+ * \brief           Expire every silent session from the sole HTTP owner task.
  * \param[in]       context: Unused; no descriptor or old server handle is captured.
  */
 static void prv_expire(void* context)
 {
-    uint32_t remaining_us = SDK_ZERO;
+    int64_t now_us = esp_timer_get_time();
+    uint32_t index = SDK_ZERO;
+    int32_t socket_fd = (int32_t)SDK_ZERO;
 
-    /* Stop activity at the same termination reserve, inspecting only the current HTTP-owned socket generation. */
+    /* Stop activity at the same termination reserve, inspecting each current HTTP-owned slot independently. */
     (void)context;
-    if ((sdk.session_fd != SDK_INVALID_FD) &&
-        ((bench_network_deadline_remaining(sdk.session_deadline_us, esp_timer_get_time(), &remaining_us) !=
-          (int32_t)SDK_ZERO) ||
-         (remaining_us <= ONBOARD_SOCKET_RESERVE_US)))
+    for (index = SDK_ZERO; index < ONBOARD_HTTP_SESSIONS; ++index)
     {
-        (void)shutdown(sdk.session_fd, SHUT_RDWR);
+        if (onboard_session_expiring(&sdk.sessions, index, now_us, &socket_fd) == TRUE)
+        {
+            (void)shutdown(socket_fd, SHUT_RDWR);
+        }
     }
 
     /* Release the one pending slot only after finishing this generation-independent inspection. */
@@ -818,7 +805,7 @@ static int32_t prv_http_start(void)
     config.core_id = SDK_HTTP_CORE;
     config.stack_size = SDK_HTTP_STACK_BYTES;
     config.server_port = SDK_HTTP_PORT;
-    config.max_open_sockets = SDK_ONE;
+    config.max_open_sockets = (uint16_t)ONBOARD_HTTP_SESSIONS;
     config.max_uri_handlers = SDK_HTTP_HANDLERS;
     config.max_resp_headers = SDK_HTTP_HEADERS;
     config.backlog_conn = SDK_HTTP_BACKLOG;

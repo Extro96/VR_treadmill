@@ -34,6 +34,25 @@ class CloseMetrics(c.Structure):
 
 
 LIB.onboard_socket_budget.argtypes = [c.c_uint32, c.POINTER(c.c_uint32)]
+SESSIONS = 3
+
+
+class Session(c.Structure):
+    _fields_ = [("deadline", c.c_int64), ("fd", c.c_int32), ("active", c.c_bool)]
+
+
+class Sessions(c.Structure):
+    _fields_ = [("slots", Session * SESSIONS)]
+
+
+LIB.onboard_session_admit.argtypes = [c.POINTER(Sessions), c.c_int32, c.c_int64]
+LIB.onboard_session_admit.restype = c.c_int32
+LIB.onboard_session_deadline.argtypes = [c.POINTER(Sessions), c.c_int32, c.POINTER(c.c_int64)]
+LIB.onboard_session_deadline.restype = c.c_int32
+LIB.onboard_session_release.argtypes = [c.POINTER(Sessions), c.c_int32, c.POINTER(c.c_int64)]
+LIB.onboard_session_release.restype = c.c_bool
+LIB.onboard_session_expiring.argtypes = [c.POINTER(Sessions), c.c_uint32, c.c_int64, c.POINTER(c.c_int32)]
+LIB.onboard_session_expiring.restype = c.c_bool
 LIB.onboard_close_record.argtypes = [c.POINTER(CloseMetrics), c.c_int64, c.c_int64, c.c_int32]
 LIB.onboard_close_read.argtypes = [c.POINTER(CloseMetrics), c.POINTER(fixture.Metrics)]
 
@@ -204,6 +223,71 @@ class NetworkTests(unittest.TestCase):
         for now in (250100, 250101, 99):
             self.assertNotEqual(LIB.bench_network_deadline_remaining(deadline, now, c.byref(remaining)), 0)
             self.assertEqual(remaining.value, 0)
+
+    def deadline_of(self, sessions, fd):
+        deadline = c.c_int64(-1)
+        result = LIB.onboard_session_deadline(c.byref(sessions), fd, c.byref(deadline))
+        return result, deadline.value
+
+    def test_session_table_admits_up_to_its_capacity_and_refuses_the_next(self):
+        sessions = Sessions()
+        for index, fd in enumerate((54, 55, 56)):
+            self.assertEqual(LIB.onboard_session_admit(c.byref(sessions), fd, 1000 * index), 0)
+            self.assertEqual(self.deadline_of(sessions, fd), (0, 1000 * index + 250000))
+        before = bytes(sessions)
+        self.assertEqual(LIB.onboard_session_admit(c.byref(sessions), 57, 5000), -12)
+        self.assertEqual(LIB.onboard_session_admit(c.byref(sessions), 55, 5000), -2)
+        self.assertEqual(bytes(sessions), before)
+        self.assertEqual(self.deadline_of(sessions, 57), (-2, 0))
+
+    def test_release_frees_only_the_closed_slot_and_keeps_original_deadlines(self):
+        sessions = Sessions()
+        for fd, now in ((54, 100), (55, 200), (56, 300)):
+            self.assertEqual(LIB.onboard_session_admit(c.byref(sessions), fd, now), 0)
+        original = c.c_int64(-1)
+        self.assertTrue(LIB.onboard_session_release(c.byref(sessions), 55, c.byref(original)))
+        self.assertEqual(original.value, 250200)
+        self.assertFalse(LIB.onboard_session_release(c.byref(sessions), 55, c.byref(original)))
+        self.assertEqual(original.value, 0)
+        self.assertEqual(self.deadline_of(sessions, 55), (-2, 0))
+        self.assertEqual(LIB.onboard_session_admit(c.byref(sessions), 57, 9000), 0)
+        self.assertEqual(self.deadline_of(sessions, 57), (0, 259000))
+        self.assertEqual(self.deadline_of(sessions, 54), (0, 250100))
+        self.assertEqual(self.deadline_of(sessions, 56), (0, 250300))
+        self.assertFalse(LIB.onboard_session_release(c.byref(sessions), 99, None))
+        self.assertFalse(LIB.onboard_session_release(None, 54, c.byref(original)))
+
+    def test_each_slot_expires_at_its_own_termination_reserve(self):
+        sessions = Sessions()
+        for fd, now in ((54, 0), (55, 100000)):
+            self.assertEqual(LIB.onboard_session_admit(c.byref(sessions), fd, now), 0)
+        fd = c.c_int32(-1)
+        expiring = lambda index, now: LIB.onboard_session_expiring(c.byref(sessions), index, now, c.byref(fd))
+        self.assertFalse(expiring(0, 219999))
+        self.assertTrue(expiring(0, 220000))
+        self.assertEqual(fd.value, 54)
+        fd.value = -1
+        self.assertFalse(expiring(1, 220000))
+        self.assertEqual(fd.value, -1)
+        self.assertTrue(expiring(1, 320000))
+        self.assertEqual(fd.value, 55)
+        self.assertTrue(expiring(0, 999999))
+        self.assertTrue(expiring(0, -1))
+        self.assertFalse(expiring(2, 999999))
+        self.assertFalse(expiring(3, 999999))
+        self.assertFalse(LIB.onboard_session_expiring(c.byref(sessions), 0, 999999, None))
+        self.assertTrue(LIB.onboard_session_release(c.byref(sessions), 54, None))
+        self.assertFalse(expiring(0, 999999))
+
+    def test_session_table_rejects_invalid_arguments(self):
+        sessions = Sessions()
+        deadline = c.c_int64()
+        self.assertEqual(LIB.onboard_session_admit(None, 54, 0), -1)
+        self.assertEqual(LIB.onboard_session_admit(c.byref(sessions), -1, 0), -1)
+        self.assertNotEqual(LIB.onboard_session_admit(c.byref(sessions), 54, 2**63 - 1), 0)
+        self.assertEqual(bytes(sessions), bytes(Sessions()))
+        self.assertEqual(LIB.onboard_session_deadline(None, 54, c.byref(deadline)), -1)
+        self.assertEqual(LIB.onboard_session_deadline(c.byref(sessions), 54, None), -1)
 
     def test_deadline_rejects_bad_clock_storage_and_overflow(self):
         deadline = c.c_int64()

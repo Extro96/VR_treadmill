@@ -61,7 +61,7 @@
 #define SDK_SERVICE_CORE INT32_C(1)                           /* Independent service core. */
 #define SDK_SERVICE_PRIORITY UINT32_C(1)                      /* Service priority. */
 #define SDK_SERVICE_STACK UINT32_C(4096)                      /* Static service stack bytes. */
-#define SDK_SOCKET_COUNT UINT32_C(6)                          /* Network profile SDK socket ceiling. */
+#define SDK_SOCKET_COUNT UINT32_C(8)                          /* Network profile SDK socket ceiling. */
 #define SDK_STACK_ITEM_BYTES UINT32_C(1)                      /* ESP-IDF stack element is one byte. */
 #define SDK_APP_LIMIT UINT32_C(20480)                         /* Own complete writable static ceiling. */
 #define SDK_SESSION_WORD_BITS UINT32_C(32)                    /* Shift separating the two session identifier words. */

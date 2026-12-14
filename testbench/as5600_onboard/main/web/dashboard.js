@@ -51,16 +51,17 @@
         return data;
     }
 
-const PERIOD_MS = 200;
-    const TIMEOUT_MS = 1000;
+    const PERIOD_MS = 200;
+    const TIMEOUT_MS = 500;
+    const STALE_MS = 1000;
+    const FAST = 2;
     const MAX_RETRY_MS = 2000;
     const WINDOW = 60;
 
     function startPolling(env, show) {
         const controller = new AbortController();
-        let timer;
-        let freshness;
-        let delay = PERIOD_MS;
+        const clock = () => (env.performance || Date).now();
+        let timer, freshness, last = null, failures = 0;
 
         async function poll() {
             const request = new AbortController();
@@ -93,13 +94,18 @@ const PERIOD_MS = 200;
                 sample = null;
                 message = 'Délai de réponse dépassé';
             }
-            env.clearTimeout(freshness);
-            show(sample, message);
             if (sample !== null) {
-                freshness = env.setTimeout(() => show(null, 'Mesures expirées'), TIMEOUT_MS);
+                failures = 0;
+                last = {sample, at: clock()};
+                env.clearTimeout(freshness);
+                show(sample, message);
+                freshness = env.setTimeout(() => { last = null; show(null, 'Mesures expirées'); }, STALE_MS);
+            } else if (++failures <= FAST && last !== null) {
+                show(last.sample, message, clock() - last.at | 0);
+            } else {
+                last = null; env.clearTimeout(freshness); show(null, message);
             }
-            delay = sample === null ? Math.min(delay * 2, MAX_RETRY_MS) : PERIOD_MS;
-            timer = env.setTimeout(poll, delay);
+            timer = env.setTimeout(poll, Math.min(PERIOD_MS * 2 ** Math.max(failures - FAST, 0), MAX_RETRY_MS));
         }
 
         poll();
@@ -150,17 +156,19 @@ const PERIOD_MS = 200;
         context.stroke();
     }
 
-    function show(sample, message) {
-        if (sample !== null) {
+    function show(sample, message, heldMs) {
+        const held = heldMs !== undefined;
+        if (sample !== null && !held) {
             const time = BigInt(sample.now_us);
             if (lastTime !== null && time < lastTime) points.length = 0;
             lastTime = time;
         }
         const speed = sample?.speed_mdeg_s ?? null;
-        if (speed !== null || points[points.length - 1] !== null) points.push(speed);
+        if (!held && (speed !== null || points[points.length - 1] !== null)) points.push(speed);
         if (points.length > WINDOW) points.shift();
 
-        write('state', sample === null ? message : sample.valid.angle ? 'Connecté' : 'Connecté · mesure capteur invalide');
+        write('state', held ? 'Dernière mesure il y a ' + heldMs + ' ms · ' + message : sample === null ? message
+            : sample.valid.angle ? 'Connecté' : 'Connecté · mesure capteur invalide');
         write('angle', format(sample?.angle_mdeg ?? null, '°'));
         write('speed', format(speed, '°/s'));
         write('acceleration', format(sample?.acceleration_mdeg_s2 ?? null, '°/s²'));

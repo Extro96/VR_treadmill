@@ -37,8 +37,8 @@ config ONBOARD_CAPTURE_UDP_ONLY
     depends on ONBOARD_CAPTURE_UDP
     help
         Keep the acquisition ring and UART diagnostics while deploying UDP
-        without the HTTP server, page, or capture endpoint. Set the SDK
-        dynamic Wi-Fi transmit buffer ceiling to 24 for this bench profile.
+        without the HTTP server, page, or capture endpoint. The SDK
+        dynamic Wi-Fi transmit buffer ceiling stays at 32, as in every profile.
 config ONBOARD_TCP_TRACE
     bool "Trace TCP handshakes at the station driver boundary"
     default n

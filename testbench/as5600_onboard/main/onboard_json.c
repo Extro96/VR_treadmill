@@ -193,6 +193,159 @@ int32_t onboard_socket_budget(uint32_t remaining_us, uint32_t* timeout_ms)
 }
 
 /**
+ * \brief Admit one accepted socket into a free static slot with its own immutable deadline.
+ * \param[in,out] sessions: HTTP-task-owned session table.
+ * \param[in] socket_fd: Newly accepted nonnegative native socket.
+ * \param[in] now_us: Monotonic admission time.
+ * \return `0` when admitted, an argument, state, busy or timing error otherwise; no slot changes on error.
+ */
+int32_t onboard_session_admit(onboard_sessions_t* sessions, int32_t socket_fd, int64_t now_us)
+{
+    int64_t deadline_us = (int64_t)JSON_ZERO;
+    uint32_t index = JSON_ZERO;
+    uint32_t free_index = ONBOARD_HTTP_SESSIONS;
+    int32_t ret = 0;
+
+    /* Validate the table and descriptor before inspecting any slot. */
+    if ((sessions == NULL) || (socket_fd < (int32_t)JSON_ZERO))
+    {
+        ret = BENCH_ERROR_ARGUMENT;
+    }
+    /* Refuse a descriptor already admitted and remember the first free slot. */
+    for (index = JSON_ZERO; (ret == 0) && (index < ONBOARD_HTTP_SESSIONS); ++index)
+    {
+        if (sessions->slots[index].active == TRUE)
+        {
+            if (sessions->slots[index].fd == socket_fd)
+            {
+                ret = BENCH_ERROR_STATE;
+            }
+        }
+        else if (free_index == ONBOARD_HTTP_SESSIONS)
+        {
+            free_index = index;
+        }
+        else
+        {
+            /* Later free slots are not needed. */
+        }
+    }
+    /* The (N+1)th concurrent session is refused. */
+    if ((ret == 0) && (free_index == ONBOARD_HTTP_SESSIONS))
+    {
+        ret = BENCH_ERROR_BUSY;
+    }
+    /* Fix the deadline before publishing the slot. */
+    if (ret == 0)
+    {
+        ret = bench_network_deadline_start(now_us, &deadline_us);
+    }
+    if (ret == 0)
+    {
+        sessions->slots[free_index].deadline_us = deadline_us;
+        sessions->slots[free_index].fd = socket_fd;
+        sessions->slots[free_index].active = TRUE;
+    }
+    return ret;
+}
+
+/**
+ * \brief Look up the immutable deadline of one admitted socket.
+ * \param[in] sessions: HTTP-task-owned session table.
+ * \param[in] socket_fd: Native socket to find.
+ * \param[out] deadline_us: Original admission deadline, zero when not admitted.
+ * \return `0` for an admitted socket, an argument or state error otherwise.
+ */
+int32_t onboard_session_deadline(const onboard_sessions_t* sessions, int32_t socket_fd, int64_t* deadline_us)
+{
+    uint32_t index = JSON_ZERO;
+    int32_t ret = 0;
+
+    /* Validate both pointers before publishing any output. */
+    if ((sessions == NULL) || (deadline_us == NULL))
+    {
+        ret = BENCH_ERROR_ARGUMENT;
+    }
+    if (ret == 0)
+    {
+        *deadline_us = (int64_t)JSON_ZERO;
+        ret = BENCH_ERROR_STATE;
+    }
+    /* Only an active slot owns its descriptor; an inactive slot's stale fields are ignored. */
+    for (index = JSON_ZERO; (ret == BENCH_ERROR_STATE) && (index < ONBOARD_HTTP_SESSIONS); ++index)
+    {
+        if ((sessions->slots[index].active == TRUE) && (sessions->slots[index].fd == socket_fd))
+        {
+            *deadline_us = sessions->slots[index].deadline_us;
+            ret = 0;
+        }
+    }
+    return ret;
+}
+
+/**
+ * \brief Release the slot owning one socket and return its original deadline.
+ * \param[in,out] sessions: HTTP-task-owned session table.
+ * \param[in] socket_fd: Native socket being closed.
+ * \param[out] deadline_us: Original admission deadline, zero when not admitted; may be NULL.
+ * \return \c TRUE when the socket held a slot, otherwise \c FALSE.
+ */
+bool onboard_session_release(onboard_sessions_t* sessions, int32_t socket_fd, int64_t* deadline_us)
+{
+    int64_t original_us = (int64_t)JSON_ZERO;
+    uint32_t index = JSON_ZERO;
+    bool admitted = FALSE;
+
+    /* Clear exactly the owning slot; others keep their own deadlines. */
+    if (sessions != NULL)
+    {
+        for (index = JSON_ZERO; (admitted == FALSE) && (index < ONBOARD_HTTP_SESSIONS); ++index)
+        {
+            if ((sessions->slots[index].active == TRUE) && (sessions->slots[index].fd == socket_fd))
+            {
+                original_us = sessions->slots[index].deadline_us;
+                sessions->slots[index].active = FALSE;
+                sessions->slots[index].deadline_us = (int64_t)JSON_ZERO;
+                admitted = TRUE;
+            }
+        }
+    }
+    if (deadline_us != NULL)
+    {
+        *deadline_us = original_us;
+    }
+    return admitted;
+}
+
+/**
+ * \brief Report whether one slot reached its deadline or termination reserve.
+ * \param[in] sessions: HTTP-task-owned session table.
+ * \param[in] index: Slot index below ONBOARD_HTTP_SESSIONS.
+ * \param[in] now_us: Monotonic inspection time.
+ * \param[out] socket_fd: Descriptor to shut down when expiring, unchanged otherwise.
+ * \return \c TRUE for an active slot at or past its reserve, otherwise \c FALSE.
+ */
+bool onboard_session_expiring(const onboard_sessions_t* sessions, uint32_t index, int64_t now_us, int32_t* socket_fd)
+{
+    uint32_t remaining_us = JSON_ZERO;
+    bool expiring = FALSE;
+
+    /* An inactive or out-of-range slot never expires. */
+    if ((sessions != NULL) && (socket_fd != NULL) && (index < ONBOARD_HTTP_SESSIONS) &&
+        (sessions->slots[index].active == TRUE))
+    {
+        if ((bench_network_deadline_remaining(sessions->slots[index].deadline_us, now_us, &remaining_us) !=
+             (int32_t)JSON_ZERO) ||
+            (remaining_us <= ONBOARD_SOCKET_RESERVE_US))
+        {
+            *socket_fd = sessions->slots[index].fd;
+            expiring = TRUE;
+        }
+    }
+    return expiring;
+}
+
+/**
  * \brief Publish the result of one HTTP-owned close without retry or allocation.
  * \param[in,out] metrics: Static single-writer atomic observations.
  * \param[in] deadline_us: Original saved admission deadline, never refreshed.

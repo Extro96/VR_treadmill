@@ -342,3 +342,28 @@ Justification : acquisition à 100 Hz, flux UDP mesuré le 14 décembre à 99 tr
 **Récepteur.** La réception UDP, la machine d’états D-21 et l’estimation de vitesse vivent dans un cœur C++17 portable, embarqué directement dans le driver et réutilisé par un outil console de test. Cela remplace l’IPC `TVRC` et le récepteur séparé proposés en spécification §5.3, conservés comme historique. Le chien de garde D-21 s’exécute là où la vitesse est publiée. Le cœur pourra être sorti dans un process séparé si un autre runtime (OpenXR) devient nécessaire.
 
 **Outillage.** Visual Studio Build Tools (MSVC) accepté par l’utilisateur pour compiler le driver OpenVR.
+
+## D-23 — Driver SteamVR validé en jeu et réglages retenus
+
+**Autorité utilisateur, 14 décembre 2026** : « Je valide le fonctionnement sur Arizona aussi. Documente, pousse et merge ». Bonelab avait été validé plus tôt le même jour.
+
+**Constats sur le PC d’Extro**, Steam Frame en streaming sous SteamVR, driver compilé avec MSVC 19.44 en Release, 10 suites CTest réussies.
+- Le driver `00treadmill` se charge dans vrserver.
+- Le driver des manettes du Frame crée `/input/thumbstick/x` et `/y` par `IVRDriverInput`, dans vrserver. L’interposition de D-22 fonctionne donc avec ces manettes.
+- La manette gauche publie environ 540 mises à jour par seconde ; le driver republie environ 250 fois par seconde, sans erreur. Le flux UDP arrive à environ 100 mesures par seconde, sans perte.
+- Dans « Test du contrôleur » de SteamVR, l’axe injecté ne s’affiche que si le pouce touche le stick. En jeu, il n’en a pas besoin : `force_thumbstick_touch` reste faux par défaut.
+
+**Validation en jeu.** Validés : Bonelab et Arizona Sunshine Remake. Boneworks n’a pas été testé.
+
+**Réglages retenus**, dans `steamvr.vrsettings` d’Extro et non dans les valeurs par défaut du dépôt :
+- `direction` 1 ;
+- `stick_full_scale_deg_per_s` 120, pour un rythme manuel d’environ 100 °/s ;
+- `max_injection` 1.0 ;
+- `sprint_enabled` vrai, `sprint_threshold_deg_per_s` 110, `sprint_mode` `pulse`. Avec l’hystérésis par défaut de 10 %, le sprint se relâche sous 99 °/s.
+
+Les valeurs par défaut du dépôt restent inertes : gain et seuil à 0, sprint désactivé. Aucune valeur n’y est présentée comme une calibration.
+
+**Limites connues.**
+- Les réglages viennent d’une roue tournée à la main, pas du tapis. Les pics de 120 à 145 °/s déclenchent de courts sprints ; Extro garde ce réglage, à revoir sur le vrai tapis.
+- Le diamètre du rouleau n’est toujours pas mesuré.
+- Le point d’accès Wi-Fi du PC utilisé pendant l’essai est un mode dégradé, pas une topologie retenue.

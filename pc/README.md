@@ -21,7 +21,7 @@ Les tampons sont préalloués dans les objets. Le chemin de réception n’allou
 
 ## Construction
 
-Chaîne vérifiée le 14 décembre 2026 : CMake 3.30.2 et llvm-mingw 20240619 (Clang 18) du cache hôte décrit dans [docs/build.md](../docs/build.md), Ninja 1.12.1. La même construction passe aussi avec MinGW-w64 GCC 8.1.0. Les avertissements sont traités comme des erreurs (`-Wall -Wextra -Werror -pedantic`). MSVC (Build Tools) est installé sur le poste de référence mais n’a pas encore été essayé.
+Chaîne vérifiée le 14 décembre 2026 : CMake 3.30.2 et llvm-mingw 20240619 (Clang 18) du cache hôte décrit dans [docs/build.md](../docs/build.md), Ninja 1.12.1. La même construction passe aussi avec MinGW-w64 GCC 8.1.0. Les avertissements sont traités comme des erreurs (`-Wall -Wextra -Werror -pedantic`). MSVC 19.44 (Build Tools) a aussi été vérifié pour le driver SteamVR.
 
 Depuis la racine du dépôt, en PowerShell :
 
@@ -90,7 +90,7 @@ Le driver SteamVR appellera `ingest` depuis un thread de réception et `output` 
 
 ## Points ouverts
 
-- Driver SteamVR/OpenVR : code et tests hors SteamVR dans `steamvr_driver/` (voir son README), pas encore compilé avec MSVC ni chargé dans SteamVR.
+- Driver SteamVR/OpenVR : dans `steamvr_driver/`, validé en jeu le 14 décembre 2026 (Bonelab, Arizona Sunshine Remake), voir D-23.
 - Synchronisation d’horloge réelle : une sonde d’aller-retour ou un horodatage côté firmware est nécessaire pour qualifier l’âge absolu D-21.
 - Diamètre du rouleau : non mesuré, la vitesse linéaire n’est pas calibrée.
 - Qualification physique, étape 8 : reportée. Ni la qualité du lien D-21 (moins de 1 % de pertes, au plus une coupure de plus de 250 ms par 10 min) ni la reprise sur le banc réel ne sont qualifiées.

@@ -367,3 +367,58 @@ Les valeurs par défaut du dépôt restent inertes : gain et seuil à 0, sprint 
 - Les réglages viennent d’une roue tournée à la main, pas du tapis. Les pics de 120 à 145 °/s déclenchent de courts sprints ; Extro garde ce réglage, à revoir sur le vrai tapis.
 - Le diamètre du rouleau n’est toujours pas mesuré.
 - Le point d’accès Wi-Fi du PC utilisé pendant l’essai est un mode dégradé, pas une topologie retenue.
+
+## D-24 — Répartition des réglages entre l’ESP32 et le driver
+
+**Premier jet validé par l’utilisateur le 14 décembre 2026 (U10)** :
+« Très bon premier jet », avec une demande de lien TCP pour garantir l’envoi
+et la réception. Le détail reste une proposition à valider. Détail dans
+[hub de configuration](conception-detaillee/hub-configuration.md), §6, et
+dans REQ028, SWR048 à SWR051.
+
+**Répartition.** Ce qui décrit le tapis (direction de montage, diamètre du
+rouleau) et les préférences de jeu (pleine échelle du stick, injection
+maximale, sprint) sont stockés dans l’ESP32 et réglés depuis le hub. Ce qui
+dépend du PC, de SteamVR ou de la manette reste dans `steamvr.vrsettings` :
+adresse de l’ESP32, interrupteur `injection_enabled`, main et axes ciblés,
+cadence, débogage. Les seuils D-21 restent des constantes du driver.
+
+**Canal.** TCP 8083 sur l’ESP32, **validé par l’utilisateur (U12)** après
+chiffrage de son coût ; la non-dégradation demandée en U11 reste un critère
+de vérification (TST038). Le driver ouvre la connexion
+et la garde ; l’ESP32 y pousse le profil (`PROF`) à la connexion et après
+chaque modification ; le driver acquitte l’application (`PACK`). La vie du
+lien passe par l’abonnement `US01` existant : aucun trafic TCP en régime
+établi. Une connexion ouverte par l’ESP32 vers le PC est possible
+mais écartée : le driver devrait écouter en serveur et le pare-feu Windows
+bloque par défaut les connexions entrantes. Le flux `UD01` reste en UDP et
+inchangé. Le premier jet sur UDP (`UD02`, `UP01`, `UA01`) est remplacé.
+
+**Garde-fous.** Le driver borne et peut refuser un profil, ne l’applique
+qu’à l’arrêt, garde ses valeurs locales tant qu’aucun profil valide n’est
+reçu, et l’ESP32 ne peut pas activer l’injection. L’arrêt D-21 reste
+prioritaire.
+
+**Autorité requise.** Utilisateur pour le détail. Rien n’est implémenté
+avant sa validation.
+
+## D-25 — Mise en service sans application ni Bluetooth, AS5600 en 3,3 V
+
+**Autorité utilisateur, 14 décembre 2026 (U10 à U12)** : « On garde le
+3.3V. On passe sur ta proposition pour le TCP et on abandonne le Bluetooth
+pour rester sur ta proposition. »
+
+- Mise en service par point d’accès **ouvert** et portail captif, plus WPS
+  par appui court sur le bouton. Aucune application, aucune pile Bluetooth
+  (REQ029, SWR052, SWR053). Raison : le Bluetooth sans application ne
+  couvre pas l’iPhone et demande une partition plus grande et environ
+  90 Ko de RAM pendant la mise en service.
+- Bouton maintenu 10 s : retour en point d’accès ; LED RGB adressable
+  d’état (REQ030, REQ031).
+- AS5600 alimenté en **3,3 V** : AGC de 0 à 128 ; le 5 V n’apporte pas de
+  précision et imposerait un adaptateur de niveau I²C.
+
+Restent ouverts : délais de repli, broches et modèle de la LED et du
+bouton, séquences de la LED, compatibilité WPS avec la box. Rien n’est
+implémenté par cette décision.
+

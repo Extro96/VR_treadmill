@@ -1,0 +1,27 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Routes, limites et charge du hub
+level: 1.34
+links:
+- SWR044: 30FA0jisAKXmsJQBVNG8uXPGqeUtK0H8RWWTV_8KweM=
+- SWR045: folaoLSRu9qu0WECL1zn2hoSAo-9QpS-jkE6V_8zTIU=
+- SWR051: C2Bb2SirG3pYMDHUnAuO5fhDr3l5jvw25UBRL5KGr48=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Chaque route : type MIME, schéma, taille maximale, octets reçus complets. Corps de 513 octets : 413. Champ hors bornes : refus nommé et aucune écriture. Origin étranger : refus. Mot de passe absent de toutes les réponses. Rechargements en série et client lent pendant une rotation : compteurs d’acquisition comparés à la référence sans hub.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

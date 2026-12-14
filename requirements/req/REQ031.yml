@@ -1,0 +1,24 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-req
+  ref: REQ - base de revue du 22 novembre 2026
+  title: Cahier des charges
+header: |
+  Retour forcé en point d’accès par bouton
+level: '1.30'
+links: []
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U10 ; docs/conception-detaillee/hub-configuration.md §8
+status: impose
+text: |
+  Un bouton maintenu enfoncé 10 s doit forcer le retour du module en point d’accès de mise en service, pour reprendre la main quand le réseau enregistré n’est plus joignable ou a changé.
+verification: |
+  TST042 ; aucun essai matériel revendiqué.

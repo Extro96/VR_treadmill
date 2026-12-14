@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Résolveur DNS captif
+level: 1.41
+links:
+- REQ003: xMEcKH2oAmO1UzDIRdCF9jLGHNsirCyFVxh_TmMv11I=
+- REQ025: ut_kTwx-b7FsywGp5HaOB-MUh8ZMyyCCqnEKoq3mXko=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §3 ; D-09 ; D-25
+status: solution_proposee_a_valider
+text: |
+  En mode AP uniquement, une tâche statique (xTaskCreateStatic) répond sur UDP 53 avec un tampon statique de 512 octets, une requête à la fois. Toute requête A reçoit l’adresse de l’AP avec une durée de vie courte ; une requête AAAA reçoit une réponse sans enregistrement ; une requête mal formée est ignorée. Le serveur DNS de l’exemple ESP-IDF, qui crée sa tâche dynamiquement, n’est pas repris tel quel.
+verification: |
+  TST033 ; aucun essai matériel/runtime revendiqué.

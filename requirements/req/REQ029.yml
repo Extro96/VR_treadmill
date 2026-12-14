@@ -1,0 +1,24 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-req
+  ref: REQ - base de revue du 22 novembre 2026
+  title: Cahier des charges
+header: |
+  Transmission des identifiants sans application
+level: 1.28
+links: []
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U09 ; U10 ; U12 (Bluetooth abandonné) ; D-25 ; docs/conception-detaillee/hub-configuration.md §4
+status: impose
+text: |
+  L’utilisateur doit pouvoir raccorder l’ESP32 à son réseau depuis son téléphone sans installer d’application, et en aucun cas une application tierce (U10) : seuls le navigateur, les réglages Wi-Fi du téléphone et les fonctions de la box sont admis. Un chemin sans saisie du mot de passe, à la manière d’un appareil connecté grand public, est recherché lorsque la box le permet.
+verification: |
+  TST034, TST040 ; aucun essai matériel revendiqué.

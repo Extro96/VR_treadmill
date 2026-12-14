@@ -1,0 +1,24 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-req
+  ref: REQ - base de revue du 22 novembre 2026
+  title: Cahier des charges
+header: |
+  Répartition et synchronisation des réglages ESP32 / driver
+level: 1.27
+links: []
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08 (questions) ; U10 ; U11 ; U12 (canal TCP validé) ; D-24 ; docs/conception-detaillee/hub-configuration.md §6
+status: derive_propose
+text: |
+  Chaque réglage doit avoir un seul propriétaire, l’ESP32 ou le driver, documenté. Les réglages détenus par l’ESP32 et utilisés par le driver doivent lui parvenir automatiquement dès l’établissement de la liaison et après chaque modification, par un canal dédié à livraison garantie (TCP, U10), sans compromettre l’arrêt prioritaire de D-21. L’orientation est validée comme premier jet par l’utilisateur ; son détail reste à valider.
+verification: |
+  TST038, TST039 ; aucun essai matériel revendiqué.

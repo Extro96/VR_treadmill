@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Mise en service sans application
+level: 1.39
+links:
+- SWR052: Z9Tr5uIchYmlRM6wIOBVuGPBe82qKV9AKAgyZxsTQRQ=
+- SWR053: vZ4DTHZfve6WdrMiAXl8lrQRfDvEq2c8luTUrjHis4Q=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Avec un téléphone Android et un iPhone sans application ajoutée : raccordement complet par le portail captif. WPS avec la box de l’utilisateur : succès par appui court sur le bouton, expiration après 2 min, échec signalé par la LED, comportement de l’AP pendant la fenêtre. Vérifier sur le build l’absence de pile Bluetooth et de composant de provisionnement.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

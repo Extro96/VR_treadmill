@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Séquences et pilotage de la LED
+level: '1.40'
+links:
+- SWR054: aWQmcv0skHNfZtUxX6A2aE6PLBwb9Tg_nXuOsj-qy1c=
+- SWR055: 7Qi65YC4nMyD2ZwqIcVGUV0l2QK043lQM3LcygPeVww=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Provoquer chaque état de la table (démarrage, mise en service avec et sans client, WPS, essai, station, driver, profil en attente, mouvement, aimant, capteur absent, défaut fatal, bouton) et vérifier couleur, rythme et priorité. Vérifier le niveau de la donnée à l’oscilloscope sur le montage réel. Comparer les compteurs et durées I²C avec et sans animation de la LED.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

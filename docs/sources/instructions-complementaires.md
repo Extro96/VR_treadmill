@@ -69,3 +69,81 @@ Texte utilisateur exact :
 > Modifie la contrainte actuelle pour autoriser cette exception.
 
 Autorité produit : utilisateur. Date de transcription et d’acceptation consignée : 22 novembre 2026. L’antécédent est la politique proposée dans la réponse à U06, pas une autorisation générale de toute allocation. La règle courante est définie dans D-09/REQ003 ; elle permet les allocations internes SDK au démarrage et en fonctionnement, sous budget/configuration/qualification, et conserve notre code statique sans allocateur direct. La demande suivante « Reprend » poursuit ce travail après interruption et ne révoque pas l’accord. Aucun code d’implémentation n’est demandé par ce changement documentaire.
+
+## U08 — Point d’accès, portail captif, hub et répartition des réglages
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Parfait. Maintenant j'ai plusieurs sujets à traiter et tu vas rédiger la documentation doorstop associée :
+>
+> * Si il n'est pas connecté à un réseau, l'ESP32 va se mettre en mode access point pour permettre aux gens de le configurer depuis leur téléphone, tablette ou PC.
+> * En access point il fait un captive portal qui permet au gens d'accéder directement à sa page de conf
+> * On reprend la page HTTP pour en faire un vrai HUB de configuration et de tests
+>    * J'aimerais un test pour savoir si un aimant est compatible. En fonction de l'utilisateur, il peut avoir besoin de mettre un aimant plus ou moins puissant. Il faut pouvoir savoir si il est compatible et si il est positionné à la bonne range.
+> * J'aimerais connaitre la part de ce qui configurable entre le driver et l'ESP32
+>    * La vitesse de rotation/profondeur de stick, configurable via l'ESP ?
+>    * Prévoir un canal dédié à la configuration entre l'ESP et le driver pour transiter ces infos ?
+>    * On stock ces infos dans l'ESP et il les pousse au driver dès que les premiers échanges se font ?
+
+Autorité produit : utilisateur pour les quatre besoins (REQ024 à REQ027).
+Les trois questions sur la répartition des réglages sont des questions, pas
+des décisions : la réponse est une proposition (REQ028, D-24) en attente de
+validation. Le point d’accès du PC utilisé pendant les essais de D-23 reste
+un mode dégradé et n’est pas visé par cette demande.
+
+## U09 — Transmission automatique des identifiants
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Sans oublier la connexion automatique à un réseau via transmission des secrets wifi comme on peut l'avoir sur des chromescasts ou des aspirateurs connectés
+
+Autorité produit : utilisateur pour le besoin (REQ029). La première
+proposition de mécanisme (BLE Espressif) est remplacée après U10.
+
+## U10 — Arbitrages sur la PR 2
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> * D-24 : Très bon premier jet. Il faudrait peut-être mieux ouvrir un lien TCP afin de garantir l'envoi et la réception des données. Je ne sais pas si on peut l'ouvrir ponctuellement à la demande de l'ESP32.
+> * Point d'accès ouvert
+> * Bonne proposition. Bouton resté enfoncé 10sec forcera le reset en point d'accès. Un jeu de lumière sur une led que l'on ajoutera indiquera l'état du module en tout temps et permettra le débogage. Prévoir led RGB adressable ainsi que des séquences de clignottement/couleur.
+> * J'aimerais ne pas dépendre d'une application si possible et encore moins une appli tierce.
+> * Alimenté en 3.3V
+
+Autorité produit : utilisateur. Décisions : AP de mise en service ouvert
+(SWR040) ; bouton maintenu 10 s pour le retour en AP (REQ031, SWR056) ;
+LED RGB adressable avec séquences (REQ030, SWR054, SWR055) ; aucune
+application, en particulier tierce (REQ029, SWR053) ; AS5600 alimenté en
+3,3 V (SWR046, SWR047). D-24 est validée comme premier jet ; le canal de
+configuration passe en TCP (SWR049). La question de l’ouverture par l’ESP32
+reçoit une réponse dans la conception (§6) : possible, mais une connexion
+ouverte par le driver est recommandée. L’effacement par le bouton est
+interprété comme l’oubli des seuls identifiants Wi-Fi, profils conservés.
+
+## U11 — Questions sur l’AGC, le Bluetooth et le coût du TCP
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Que représente l'AGC ? Il est possible d'alimenter l'AS5600 en 5V et on obtiendrait quelque chose de mieux ?
+> Si on garde le Bluetooth pour l'authentification WiFi, qu'est-ce que cela implique en terme de place dans le FW et de dev ?
+> J'accepte ta proposition sur le TCP si cela ne consomme pas de ressources sur l'ESP32 qui risquerait de dégrader ses performances.
+
+Autorité produit : utilisateur. Le canal TCP ouvert par le driver est
+accepté sous condition de ne pas dégrader les performances de l’ESP32 ; la
+condition est chiffrée dans la conception (§6) et devient un critère de
+TST038. Le 3,3 V est conservé. Le Bluetooth reste écarté tant que
+l’utilisateur ne le redemande pas ; son coût est documenté (§4).
+
+## U12 — Validation et fusion
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Et bien c'est parfait. On garde le 3.3V. On passe sur ta proposition pour le TCP et on abandonne le Bluetooth pour rester sur ta proposition.
+> Fusionne
+
+Autorité produit : utilisateur. Tranché : AS5600 en 3,3 V ; canal de
+configuration TCP 8083 ouvert par le driver, sans trafic en régime établi
+(SWR049) ; Bluetooth abandonné, mise en service par portail captif et WPS
+(SWR052, SWR053). Fusion de la PR 2 demandée. Le reste de la table D-24 et
+les points listés comme ouverts dans la conception (§10) restent à valider.
+

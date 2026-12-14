@@ -1,0 +1,24 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-req
+  ref: REQ - base de revue du 22 novembre 2026
+  title: Cahier des charges
+header: |
+  Test de compatibilité et de position de l’aimant
+level: 1.26
+links: []
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08 ; U10 ; U12 (3,3 V conservé) ; D-25 ; docs/conception-detaillee/hub-configuration.md §7
+status: impose
+text: |
+  Le hub doit proposer un test qui indique si l’aimant installé est compatible avec le capteur et s’il est placé à une distance et dans un centrage qui le gardent dans la bonne plage, avec un conseil exploitable (rapprocher, éloigner, recentrer, changer d’aimant).
+verification: |
+  TST037 ; aucun essai matériel revendiqué.

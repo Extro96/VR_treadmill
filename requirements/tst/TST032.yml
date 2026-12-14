@@ -1,0 +1,28 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Démarrage sans identifiants et repli en point d’accès
+level: 1.31
+links:
+- SWR038: 1m7hCU2Tg3yzNe54ImwAQVNC_L1csQpuvWoBzNpQw88=
+- SWR039: yUJIZxur83j6UyXZPVDvKS5_eJH_4z5sCNFGUphFnko=
+- SWR040: GI-jM2l9lUogZYNxRk-tu8S6Z_zfVMhNwdfbGq3m9TU=
+- SWR056: kEpU-Hv5Ze-yl9e0qiiNxjKTu56c2aLiXRAOmcn83iQ=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  NVS vide : AP_SETUP au démarrage. Identifiants faux ou routeur éteint : AP_SETUP après 60 s. Routeur coupé 1 min puis rétabli : reconnexion sans passage en AP. Coupure de plus de 5 min : AP_SETUP, puis retour en station au rallumage du routeur sans client AP. Vérifier dans chaque cas la continuité de l’acquisition (compteurs, sauts, durées I²C) et l’absence de secret dans la console.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

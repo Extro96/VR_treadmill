@@ -1,0 +1,24 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-req
+  ref: REQ - base de revue du 22 novembre 2026
+  title: Cahier des charges
+header: |
+  Hub de configuration et de tests
+level: 1.25
+links: []
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08 ; docs/conception-detaillee/hub-configuration.md §5
+status: impose
+text: |
+  La page HTTP de l’ESP32 doit devenir un hub qui regroupe l’état en direct, la configuration du réseau, les réglages du tapis et du jeu, l’état de la liaison avec le driver et les tests du matériel. Le hub ne doit pas perturber l’acquisition ni exposer de secret.
+verification: |
+  TST035, TST036 ; aucun essai matériel revendiqué.

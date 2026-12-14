@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Structure et ressources du hub
+level: 1.43
+links:
+- REQ011: P8xqV1HA8pMdGTEspDkudzmJ0598j-H0MACkGQlYV0I=
+- REQ026: sb3L0daV1cZOE8qfx8ZQUwFUQK9l_mIZFn-gwh_qitE=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §5 ; D-09 ; D-25
+status: solution_proposee_a_valider
+text: |
+  Le hub est servi depuis la flash, sans ressource externe, en onglets État, Wi-Fi, Aimant, Tapis, Jeu, Driver et Système, sur les routes de la conception. Il conserve trois sessions HTTP, le script précompressé, des réponses bornées et l’indépendance de l’acquisition. Le contrat JSON 1 de /api/onboard n’est pas modifié ; chaque nouvelle route a un schéma versionné. Cette spécification étend SWR033 pour la phase hub, sans réécrire son historique. La taille de l’application est revérifiée avec le hub complet.
+verification: |
+  TST035 ; aucun essai matériel/runtime revendiqué.

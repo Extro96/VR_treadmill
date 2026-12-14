@@ -1,0 +1,25 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Aucune application requise
+level: 1.52
+links:
+- REQ029: uOPLNO3h1evDgzD9iU62AmGWaF871eEPwLkG1WnS-Ys=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U08 à U12 ; docs/conception-detaillee/hub-configuration.md §4 ; D-09 ; D-25
+status: solution_validee_utilisateur
+text: |
+  Chaque chemin de mise en service doit fonctionner avec les seules fonctions intégrées du téléphone ou du PC (navigateur, réglages Wi-Fi) et de la box (bouton WPS). Le provisionnement BLE Espressif, SmartConfig/ESP-Touch, Web Bluetooth et une application maison sont exclus (U10). Wi-Fi Easy Connect (DPP) est noté pour plus tard, faute de prise en charge iOS. Aucune pile Bluetooth n’est embarquée.
+verification: |
+  TST040 ; aucun essai matériel/runtime revendiqué.

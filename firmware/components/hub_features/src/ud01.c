@@ -85,3 +85,18 @@ bool ud01_ring_next(ud01_ring_t *ring, uint32_t after, ud01_row_t *out)
     }
     return false;
 }
+
+bool ud01_ring_latest(ud01_ring_t *ring, uint32_t after, ud01_row_t *out)
+{
+    uint32_t newest;
+    if (ring == NULL || out == NULL) {
+        return false;
+    }
+    newest = atomic_load_explicit(&ring->newest, memory_order_acquire);
+    if (newest == 0u || newest == after) {
+        return false;
+    }
+    /* The newest entry, or the one before it if the writer is mid-update. */
+    return ud01_ring_next(ring, (newest > 1u) ? newest - 1u : 0u, out) ||
+           ud01_ring_next(ring, (newest > 2u) ? newest - 2u : 0u, out);
+}

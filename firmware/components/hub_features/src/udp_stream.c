@@ -11,6 +11,8 @@
 
 #define UDP_INVALID (-1)
 #define UDP_RETRY_US 1000000u
+#define UDP_MAX_LAG 2u          /* rows of delay tolerated after the newest */
+#define UDP_MAX_AGE_US 50000u  /* older rows are skipped, not sent */
 
 static int s_fd = UDP_INVALID;
 static uint64_t s_session;
@@ -20,8 +22,10 @@ static uint32_t s_cursor;
 static struct sockaddr_in s_peer;
 static uint8_t s_frame[UD01_DATAGRAM_BYTES];
 static udp_stream_stats_t s_stats;
+/* Read by the service task (TC01): single words, published after the lease changes. */
+static atomic_bool s_sub_active;
+static atomic_uint s_sub_ipv4;
 
-#define UDP_MAX_ROWS_PER_POLL 16u /* one ring: catch up after a late iteration */
 
 static int prv_open(void)
 {
@@ -60,6 +64,7 @@ static void prv_receive(uint64_t now_us)
     if (s_lease_until_us != 0u && now_us >= s_lease_until_us) {
         s_lease_until_us = 0u;
         s_cursor = 0u;
+        atomic_store(&s_sub_active, false);
     }
     /* Drain a few requests per poll; a foreign peer never displaces the active one. */
     for (int i = 0; i < 4; ++i) {
@@ -73,6 +78,8 @@ static void prv_receive(uint64_t now_us)
              (peer.sin_addr.s_addr == s_peer.sin_addr.s_addr && peer.sin_port == s_peer.sin_port))) {
             s_peer = peer;
             s_lease_until_us = now_us + UD01_LEASE_US;
+            atomic_store(&s_sub_ipv4, (unsigned)peer.sin_addr.s_addr);
+            atomic_store(&s_sub_active, true);
         }
     }
 }
@@ -80,7 +87,8 @@ static void prv_receive(uint64_t now_us)
 void udp_stream_poll(uint64_t now_us, ud01_ring_t *ring)
 {
     ud01_row_t row;
-    unsigned n;
+    uint32_t newest;
+    uint64_t end_us;
     if (s_session == 0u) {
         return;
     }
@@ -97,20 +105,29 @@ void udp_stream_poll(uint64_t now_us, ud01_ring_t *ring)
     if (s_lease_until_us == 0u) {
         return;
     }
-    /* A new lease starts at the newest row: no backlog replay for a new receiver. */
-    if (s_cursor == 0u) {
-        s_cursor = atomic_load_explicit(&ring->newest, memory_order_acquire);
-        if (s_cursor != 0u) {
-            s_cursor -= 1u;
-        }
+    newest = atomic_load_explicit(&ring->newest, memory_order_acquire);
+    if (newest == 0u || newest == s_cursor) {
+        return;
     }
-    /* Every row not sent yet, oldest first, nonblocking. */
-    for (n = 0u; n < UDP_MAX_ROWS_PER_POLL && ud01_ring_next(ring, s_cursor, &row); ++n) {
+    /* A new lease starts at the newest row. Otherwise tolerate at most
+     * UDP_MAX_LAG rows of delay (gap-free speed on the PC); anything older
+     * is skipped and counted, never sent as a backlog. */
+    if (s_cursor == 0u) {
+        s_cursor = newest - 1u; /* may be 0: then row 1 is next */
+    } else if (newest - s_cursor > UDP_MAX_LAG + 1u) {
+        s_stats.skipped += newest - s_cursor - 1u - UDP_MAX_LAG;
+        s_cursor = newest - UDP_MAX_LAG - 1u;
+    }
+    while (ud01_ring_next(ring, s_cursor, &row)) {
         if (row.sequence - s_cursor > 1u) {
-            s_stats.skipped += row.sequence - s_cursor - 1u;
+            s_stats.skipped += row.sequence - s_cursor - 1u; /* lapped entries */
         }
-        /* Advance before sending so congestion never resends a stale row. */
         s_cursor = row.sequence;
+        end_us = row.scheduled_us + row.start_delay_us + row.duration_us;
+        if (now_us > end_us && now_us - end_us > UDP_MAX_AGE_US) {
+            s_stats.skipped++; /* too old to be useful: the driver drops > 100 ms */
+            continue;
+        }
         if (ud01_encode(s_session, &row, s_frame, sizeof(s_frame)) == UD01_DATAGRAM_BYTES) {
             if (sendto(s_fd, s_frame, sizeof(s_frame), MSG_DONTWAIT, (struct sockaddr *)&s_peer, sizeof(s_peer)) ==
                 (int)sizeof(s_frame)) {
@@ -137,15 +154,16 @@ void udp_stream_stop(void)
     }
     s_lease_until_us = 0u;
     s_cursor = 0u;
+    atomic_store(&s_sub_active, false);
 }
 
 bool udp_stream_subscriber(uint32_t *ipv4)
 {
-    if (s_lease_until_us == 0u) {
+    if (!atomic_load(&s_sub_active)) {
         return false;
     }
     if (ipv4 != NULL) {
-        *ipv4 = s_peer.sin_addr.s_addr;
+        *ipv4 = (uint32_t)atomic_load(&s_sub_ipv4);
     }
     return true;
 }

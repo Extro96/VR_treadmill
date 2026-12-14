@@ -51,6 +51,10 @@ int main(void)
     CHECK(ud01_ring_next(&ring, 3u, &got) && got.sequence == 3u + UD01_RING_ROWS + 1u);
     CHECK(ud01_ring_next(&ring, 3u + 2u * UD01_RING_ROWS - 1u, &got) && got.sequence == 3u + 2u * UD01_RING_ROWS);
 
+    /* The sender takes the newest row only. */
+    CHECK(ud01_ring_latest(&ring, 0u, &got) && got.sequence == 3u + 2u * UD01_RING_ROWS);
+    CHECK(!ud01_ring_latest(&ring, 3u + 2u * UD01_RING_ROWS, &got));
+
     if (failures == 0) {
         puts("ud01: OK");
     }

@@ -15,6 +15,7 @@
 #include "esp_random.h"
 #include "esp_netif.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hub_event.h"
@@ -31,6 +32,10 @@
 
 #define HUB_APP_LED_PERIOD_US    UINT64_C(20000) /* 50 Hz LED refresh (section 8). */
 #define HUB_APP_BUTTON_PERIOD_US UINT64_C(10000) /* 10 ms button sampling (section 8). */
+#define HUB_APP_UDP_CORE         0   /* Network work stays off the I2C core. */
+#define HUB_APP_UDP_PRIORITY     6   /* Above service/console (5), below lwIP and Wi-Fi. */
+#define HUB_APP_UDP_STACK        3072
+#define HUB_APP_UDP_IDLE_TICKS   pdMS_TO_TICKS(100) /* Still reads US01 when no row arrives. */
 #define HUB_APP_LIVE_PERIOD_US   UINT64_C(100000) /* /api/live refresh, 10 Hz. */
 #define HUB_APP_ERASE_SHOW_US    UINT64_C(1000000) /* Violet solid 1 s, then restart. */
 
@@ -43,7 +48,19 @@ static uint64_t restart_at_us;
 static bool started;
 static uint64_t session;      /* UD01 session, new at each boot. */
 static uint32_t ud01_sequence; /* Acquisition task only. */
-static ud01_ring_t ud01_ring;  /* Acquisition -> service, lock-free. */
+static ud01_ring_t ud01_ring;  /* Acquisition -> UDP task, lock-free. */
+static TaskHandle_t udp_task;  /* Woken by each published row. */
+
+/* UD01 sender: one datagram per produced row, at its slot, newest only. */
+static void prv_udp_task(void* arg)
+{
+    (void)arg;
+    for (;;)
+    {
+        (void)ulTaskNotifyTake(pdTRUE, HUB_APP_UDP_IDLE_TICKS);
+        udp_stream_poll((uint64_t)esp_timer_get_time(), &ud01_ring);
+    }
+}
 
 /* Live rotation for /api/live: written by the service task, read by httpd. */
 typedef struct
@@ -251,6 +268,12 @@ int32_t hub_app_start(void)
         session = ((uint64_t)esp_random() << 32) | (uint64_t)esp_random();
     } while (session == 0U);
     (void)udp_stream_start(session);
+    if (xTaskCreatePinnedToCore(prv_udp_task, "hub_udp", HUB_APP_UDP_STACK, NULL, HUB_APP_UDP_PRIORITY, &udp_task,
+                                HUB_APP_UDP_CORE) != pdPASS)
+    {
+        udp_task = NULL;
+        ret = -1;
+    }
     if (config_tcp_start() != 0)
     {
         ret = -1;
@@ -280,8 +303,7 @@ void hub_app_step(bench_app_t* app, uint64_t now_us)
         prv_update_live(app);
     }
 
-    /* UD01 to the US01 subscriber, then TC01 restricted to that subscriber. */
-    udp_stream_poll(now_us, &ud01_ring);
+    /* TC01 restricted to the current US01 subscriber (UD01 runs in its own task). */
     inputs.station_up = (hub_state_flags() & HUB_FLAG_STA_CONNECTED) != 0U;
     inputs.subscribed = udp_stream_subscriber(&inputs.subscriber_ipv4);
     inputs.session = session;
@@ -324,6 +346,10 @@ void hub_app_on_slot(const sensor_sample_t* sample, const sensor_port_attempt_t*
     row.admission_error = raw_error;
     row.skipped = skipped;
     ud01_ring_publish(&ud01_ring, &row);
+    if (udp_task != NULL)
+    {
+        xTaskNotifyGive(udp_task); /* Send now, at this slot, from the network core. */
+    }
 }
 
 void hub_app_on_diagnostic(const sensor_sample_t* sample, const sensor_diagnostic_t* diagnostic)

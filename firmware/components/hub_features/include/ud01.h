@@ -38,12 +38,11 @@ typedef struct {
 /* Returns UD01_DATAGRAM_BYTES, or 0 on bad arguments / zero session or sequence. */
 size_t ud01_encode(uint64_t session, const ud01_row_t *row, uint8_t *out, size_t capacity);
 
-/* Single-writer, single-reader ring of the last rows: the acquisition task
- * publishes every slot, the service task sends every row it has not sent
- * yet. A late service (serial console, HTTP) no longer loses rows as long
- * as it catches up within UD01_RING_ROWS periods (160 ms at 100 Hz). Each
- * entry is a seqlock keyed by the row sequence, so a lapped entry is
- * detected and counted instead of being sent torn. */
+/* Single-writer, single-reader ring of the last rows, each entry a seqlock
+ * keyed by the row sequence (a lapped entry is detected, never sent torn).
+ * The sender only ever takes the newest row: freshness beats completeness,
+ * the driver drops rows older than 100 ms and estimates speed from the
+ * UD01 timestamps, so a skipped row is counted, never replayed late. */
 #define UD01_RING_ROWS 16u
 
 typedef struct {
@@ -59,15 +58,19 @@ typedef struct {
 void ud01_ring_publish(ud01_ring_t *ring, const ud01_row_t *row);
 /* Copies the oldest complete row with sequence > after. false when none. */
 bool ud01_ring_next(ud01_ring_t *ring, uint32_t after, ud01_row_t *out);
+/* Copies the newest complete row if its sequence is > after. false when none. */
+bool ud01_ring_latest(ud01_ring_t *ring, uint32_t after, ud01_row_t *out);
 
 /* Sender counters for GET /api/live. */
 typedef struct {
     uint32_t sent;          /* datagrams accepted by sendto */
-    uint32_t skipped;       /* sequences never sent while subscribed (ring lapped) */
+    uint32_t skipped;       /* rows superseded before the sender woke (never sent late) */
     uint32_t send_failures; /* sendto errors (no buffer, ...) */
 } udp_stream_stats_t;
 
-/* Target service (udp_stream.c), polled from the service task. */
+/* Target service (udp_stream.c). udp_stream_poll runs in a dedicated network
+ * task woken by each published row (see main/hub_app.c), never in the
+ * service loop that also writes the serial console. */
 int udp_stream_start(uint64_t session);
 void udp_stream_poll(uint64_t now_us, ud01_ring_t *ring);
 void udp_stream_stats(udp_stream_stats_t *out);

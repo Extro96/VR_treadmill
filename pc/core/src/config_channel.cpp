@@ -139,7 +139,7 @@ bool within_bounds(const GameProfile& g) noexcept {
         return false;
     if (g.max_injection_permille > kMaxInjectionMax) return false;
     if (g.sprint_mode > kSprintModeMax) return false;
-    if (g.sprint_threshold_mdeg_per_s > g.stick_full_scale_mdeg_per_s) return false;
+    if (g.sprint_threshold_mdeg_per_s > kStickFullScaleMax) return false;
     if (g.sprint_hysteresis_mdeg_per_s > g.sprint_threshold_mdeg_per_s) return false;
     if (g.sprint_pulse_ms > kSprintPulseMaxMs) return false;
     return true;

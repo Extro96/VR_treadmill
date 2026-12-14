@@ -111,7 +111,9 @@ void test_bounds() {
     g.sprint_hysteresis_mdeg_per_s = g.sprint_threshold_mdeg_per_s + 1;
     CHECK(!within_bounds(g));
     g = sample();
-    g.sprint_threshold_mdeg_per_s = g.stick_full_scale_mdeg_per_s + 1;
+    g.sprint_threshold_mdeg_per_s = g.stick_full_scale_mdeg_per_s + 1; // sprint above full stick: allowed
+    CHECK(within_bounds(g));
+    g.sprint_threshold_mdeg_per_s = kStickFullScaleMax + 1;
     CHECK(!within_bounds(g));
     g = sample();
     g.sprint_mode = 2;

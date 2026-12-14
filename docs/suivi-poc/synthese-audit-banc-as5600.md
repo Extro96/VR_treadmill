@@ -1,6 +1,37 @@
 # Banc VR AS5600 — synthèse pour l’audit
 
-État au 11 décembre 2026. Le banc doit vérifier la récupération des tentatives de lecture de l’encodeur AS5600 à 100 Hz et constituer des traces exploitables pour le réglage de l’estimateur et le futur pilote SteamVR. Cette synthèse rassemble les constats et les preuves locales pour l’agent qui reprendra l’audit.
+État au 11 décembre 2026, complété le 14 décembre 2026. Le banc doit vérifier la récupération des tentatives de lecture de l’encodeur AS5600 à 100 Hz et constituer des traces exploitables pour le réglage de l’estimateur et le futur pilote SteamVR. Cette synthèse rassemble les constats et les preuves locales pour l’agent qui reprendra l’audit.
+
+## Mise à jour du 14 décembre 2026 : cause des pertes et correctifs
+
+Les sections suivantes, datées du 11 décembre, restent l’historique des constats. Les essais du 14 décembre les complètent ainsi.
+
+**Cause des pertes.** Un firmware UDP simplifié et indépendant du projet (ESP-IDF 5.5.5, une trame de 32 octets toutes les 10 ms, envoi bloquant, économie d’énergie coupée) a été rejoué sur le même ESP32, au même emplacement. Les pertes reproduisent celles du projet et varient fortement d’un essai à l’autre :
+
+| Essai via la Livebox 2,4 GHz, PC en Ethernet | Durée | Pertes |
+|---|---:|---:|
+| Canal 6 déplacé sur le canal 11 | 5 min | 45 % |
+| Regroupement de 5 mesures par datagramme | 5 min | 51 % |
+| Appareils 2,4 GHz proches débranchés | 5 min | 6,3 % |
+| Mêmes conditions, deux essais suivants | 5 min | 29 % et 7,9 % |
+| Avec puis sans la clé Wi-Fi du casque VR | 10 min | 54 % et 95 % |
+| ESP32 alimenté par une batterie externe, près de la box puis à sa place | 5 min | 68 % et 99,8 % |
+
+Un réseau de téléphone posé près de la box a donné 93 à 94 % de pertes. Sur un réseau 2,4 GHz de contrôle hors Livebox, le même firmware n’a perdu aucune trame en 10 min. Ce réseau de contrôle est un moyen d’essai lié au poste de travail ; il n’est pas une topologie retenue.
+
+Conclusions :
+
+- Les pertes viennent de la liaison radio entre l’ESP32 et la Livebox à cet emplacement. Elles ne viennent ni du firmware du projet, ni de l’ESP32, ni du canal, ni du nombre de trames, ni du Wi-Fi du PC, ni de la clé du casque VR.
+- La qualité de cette liaison varie de 6 à 95 % de pertes selon le moment, l’environnement 2,4 GHz et l’alimentation. Une batterie externe la dégrade nettement. Un essai unique de 5 min ne suffit donc pas à classer une source de perturbation.
+- La sous-section « Localiser la perte après remise au pilote » des points ouverts est close dans ce périmètre : la perte se produit sur le lien radio vers le point d’accès.
+
+**Configuration réseau de l’ESP32.** Le réglage radio du firmware de test et celui du projet sont identiques : puissance d’émission maximale de 20 dBm, économie d’énergie coupée, 160 MHz, agrégation AMPDU. Les différences portaient sur les tampons Wi-Fi et la charge réseau. Le projet `testbench/as5600_onboard` utilise désormais les valeurs par défaut d’ESP-IDF 6.1.1 dans tous ses profils : 10 tampons de réception statiques, 32 dynamiques et 32 tampons d’émission dynamiques, au lieu de 6, 8 et 16 (24 en UDP seul). L’envoi UDP reste non bloquant, car seule la mesure la plus récente compte.
+
+Relevé sur la carte, profil HTTP et UDP, réseau de contrôle : tas interne libre au repos d’environ 197 Ko ; minimum depuis le démarrage de 176 692 octets après 4 min de flux UDP à 100 Hz, deux clients HTTP en boucle et trois reconnexions ; plus grand bloc libre stable à 110 592 octets ; aucun refus d’émission Wi-Fi ni erreur mémoire. Le surcoût réel par rapport à l’ancien réglage est d’environ 23 Ko. Cet essai de 13 min, capteur débranché, n’est pas l’endurance D‑09.
+
+**Serveur HTTP.** Le serveur n’acceptait qu’une session applicative. Un second client simultané, comme un autre onglet, une connexion anticipée du navigateur ou un outil de mesure, faisait attendre 1 à 3 % des requêtes pendant 1 s ou 3 s, soit le délai de nouvelle tentative de connexion TCP de Windows. Le serveur accepte maintenant trois sessions, chacune dans un emplacement statique avec sa propre échéance de 250 ms et sa propre expiration de session silencieuse. La limite de sockets lwIP passe de 6 à 8. La page conserve la dernière mesure valide, avec son âge, pendant deux échecs de requête au plus. Elle n’affiche une lacune qu’au troisième échec ou quand la mesure dépasse 1 s, et sa requête expire après 500 ms. La règle de fraîcheur de 20 ms reste inchangée. Avec trois clients simultanés pendant 3 min, aucune requête n’est restée bloquée. Des arrêts résiduels d’environ 700 ms restent visibles sur la page ; ils sont acceptés, car la page sert seulement à la configuration et au débogage.
+
+**Flux UDP du projet.** Sur le réseau de contrôle, roue en rotation, le flux du firmware du projet a livré 99 datagrammes par seconde, sans intervalle supérieur à 66 ms, pendant que la page interrogeait l’ESP32.
 
 ## Problèmes observés
 

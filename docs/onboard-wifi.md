@@ -2,6 +2,11 @@
 
 Les incidents et mesures jusqu’au flux TCP persistant sont regroupés dans la
 [synthèse du banc pour l’audit](suivi-poc/synthese-audit-banc-as5600.md).
+Sa mise à jour du 14 décembre 2026 attribue les pertes à la liaison radio
+entre l’ESP32 et la Livebox, et décrit le passage aux tampons Wi-Fi par
+défaut d’ESP-IDF et aux trois sessions HTTP. Les sections ci-dessous qui
+mentionnent une session HTTP applicative unique, 6 sockets lwIP ou 8 à 16
+tampons d’émission décrivent l’état de leur date.
 
 La [reprise de l’interface web](onboard-web-reprise.md) décrit le nouveau
 découpage des ressources et sa qualification ciblée. Les essais ci-dessous

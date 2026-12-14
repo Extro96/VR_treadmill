@@ -2,6 +2,20 @@
 
 Current G6 conclusion: **FAIL for the strict250000us server-close criterion** on the latest measured socket-budget candidate (maximum263863us). Earlier Wi-Fi failures remain recorded. The prospective30000us termination-reserve candidate passes focused software checks but still needs final deployment evidence. Functional snapshots, typed successful API responses and resource gates pass. State: **tested**; no overall network `validated` conclusion. Validator scope is `tests/onboard/` and this report; no production edits, delegation or COM3 operations. Review findings and observed failures remain in their original history below.
 
+## Wi-Fi buffers and three HTTP sessions - 2026-12-14
+
+Root-owned on-board evidence, not an independent G6 verdict. The profile now uses the ESP-IDF 6.1.1 default Wi-Fi buffers in every profile (static RX 10, dynamic RX 32, dynamic TX 32; previously 6/8/16, or 24 TX for UDP-only). The UDP send stays non-blocking. The HTTP server owns three static session slots, each with its own immutable 250ms deadline, 30ms termination reserve and silent-session expiry; a fourth session is refused and waits in the backlog of 4. `CONFIG_LWIP_MAX_SOCKETS` is 8. The page holds the last valid sample with its age through two failed polls, uses a 500ms request timeout, and shows a gap only on the third consecutive failure or after 1s; `validate()` and its 20ms age rule are unchanged.
+
+| Observation (HTTP+UDP profile, sensor disconnected for heap run) | Result |
+| --- | --- |
+| Host tests | `test_network.py` 16, `test_component.py` 4, `tests/onboard` 29, `test_dashboard.cjs` 7: all pass |
+| Static DRAM delta vs previous buffers build | +144 bytes (two lwIP sockets and the slot table) |
+| INTERNAL8BIT heap, idle / minimum since boot / largest block | about 197 KB / 176692 / 110592 bytes after 4 min UDP 100Hz, two looping HTTP clients and three reconnections |
+| Wi-Fi TX drops / allocation failures | 0 / none observed |
+| Three concurrent HTTP clients for 3 min | 749/749 page polls valid per client, max 97ms, no stalled request |
+
+Limits: a 13-minute observation, not D-09 endurance with the sensor connected; worst-case stacks and fragmentation remain open. The strict 250ms server-close criterion above was not re-measured with three sessions and stays FAIL until fresh evidence. Residual page pauses of about 700ms are accepted by the user for this configuration and debug page.
+
 ## Accepted oracle and history
 
 Use the accepted G3/G4 [onboard contract](onboard-estimation.md): a new standalone profile, unchanged actual `rotation_core` and SDF1 encoder, 100Hz combined STATUS/RAW reads, SDK main acquisition core0/priority1/tick100, one static service core1/priority1, fixed application storage including its4096-byte stack/TCB below20KiB. SDK main3584-byte stack and inventoried internal allocations remain separate under D-09. The requested SDK100ms wait is distinct from measured admission at2000µs; no hard wall-time guarantee is inferred.

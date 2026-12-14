@@ -7,6 +7,7 @@ add_library(treadmill_core STATIC
     src/pipeline.cpp
     src/clock.cpp
     src/udp_receiver.cpp
+    src/config_channel.cpp
 )
 target_include_directories(treadmill_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(treadmill_core PUBLIC treadmill_rotation_core)

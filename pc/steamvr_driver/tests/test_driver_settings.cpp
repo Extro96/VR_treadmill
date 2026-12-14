@@ -153,7 +153,7 @@ void test_invalid_values_fall_back_to_safe() {
     CHECK_EQ(s.local_port, 0);
     CHECK(s.injector.max_injection == 0.0); // invalid cap: zero, not a guess
     CHECK(injection_from_output(s.injector, false, 500000) == 0.0);
-    CHECK(s.injector.target_role == HandRole::LeftHand);
+    CHECK(s.injector.target_role == HandRole::Invalid); // unknown hand: no device ever matches
     CHECK_EQ(s.republish_hz, kDefaultRepublishHz);
     CHECK(has(diag, "IPv4"));
     CHECK(has(diag, "max_injection"));

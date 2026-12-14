@@ -8,6 +8,10 @@
 //     replaced by clamp(physical + injection, -1, 1), injection being computed at that instant.
 // tick() is called by the driver's republish thread at its own cadence (republish_hz).
 //
+// Reentrance: a runtime adapter of an older interface version may forward to another patched
+// vtable on the same thread; a thread-local depth counter makes nested calls pass through
+// untouched, so the injection is added once.
+//
 // Locks: one mutex guards the StickInjector. It is never held while calling SteamVR (the
 // original functions, the property reader, the logger), so a SteamVR-internal lock can never
 // be acquired in the opposite order. Consequence, bounded and documented: a republish racing a
@@ -26,6 +30,8 @@ namespace treadmill_driver {
 // Injection (stick units) to apply right now. Must be cheap, non-blocking beyond a bounded
 // mutex, callable from any thread, and return 0 whenever a stop is requested.
 using InjectionSource = double (*)(void* context) noexcept;
+// Lock-free stop flag (Pipeline::stop_requested), read again right before forwarding.
+using StopFlag = bool (*)(void* context) noexcept;
 // Role of a property container (Prop_ControllerRoleHint_Int32). Called outside every lock.
 using RoleResolver = HandRole (*)(void* context, vr::PropertyContainerHandle_t container) noexcept;
 // Diagnostic line (component creation, role binding). Called outside every lock.
@@ -34,6 +40,8 @@ using LogSink = void (*)(void* context, const char* line) noexcept;
 struct InputHookCallbacks {
     InjectionSource injection = nullptr;
     void* injection_context = nullptr;
+    StopFlag stop = nullptr;
+    void* stop_context = nullptr;
     RoleResolver role = nullptr;
     void* role_context = nullptr;
     LogSink log = nullptr;
@@ -61,9 +69,11 @@ std::uint32_t input_hook_install(vr::IVRDriverInput* const* interfaces, std::siz
 // Republish cadence: resolves pending roles, then republishes through the original functions.
 void input_hook_tick() noexcept;
 
-// Shutdown: bare physical values back on every target, vtables restored, then waits (bounded
-// by timeout_us) for hook calls already in flight. Returns false if a slot could not be
-// restored or calls were still in flight: the DLL must then not be unloaded safely.
+// Shutdown: vtables restored, then waits (bounded by timeout_us) for hook calls already in
+// flight, and only then puts the bare physical value back on every target, so that no hook call
+// can overwrite it afterwards. Returns false if a slot could not be restored or calls were still
+// in flight. Residual window, not closable without a loader lock: a thread that loaded the
+// patched slot but has not yet entered the hook body is not counted.
 bool input_hook_uninstall(std::uint32_t timeout_us) noexcept;
 
 InputHookStats input_hook_stats() noexcept;

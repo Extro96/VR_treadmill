@@ -203,6 +203,45 @@ void test_neutral_on_shutdown() {
     CHECK(b.commands[0].value == -0.5f);
 }
 
+void test_hand_swap_restores_bare_value() {
+    StickInjector inj;
+    inj.configure(base_config());
+    populate(inj);
+    RepublishBatch b{};
+    (void)inj.on_physical_update(2, 0.1f, 0.5);
+    inj.tick(0.5, b);
+    CHECK(b.commands[0].value == 0.6f);
+    // SteamVR reassigns the hands: the old left controller becomes the right one.
+    inj.set_container_role(kLeft, HandRole::RightHand);
+    inj.set_container_role(kRight, HandRole::LeftHand);
+    CHECK(!inj.is_target(2));
+    CHECK(inj.is_target(3));
+    inj.tick(0.5, b);
+    bool restored = false;
+    bool injected_new = false;
+    for (std::size_t i = 0; i < b.count; ++i) {
+        restored = restored || (b.commands[i].handle == 2 && b.commands[i].value == 0.1f);
+        injected_new = injected_new || (b.commands[i].handle == 3 && b.commands[i].value == 0.5f);
+    }
+    CHECK(restored);
+    CHECK(injected_new);
+    inj.tick(0.5, b);
+    for (std::size_t i = 0; i < b.count; ++i) {
+        CHECK(b.commands[i].handle != 2); // restored once, then left alone
+    }
+}
+
+void test_commands_carry_bare_physical() {
+    StickInjector inj;
+    inj.configure(base_config());
+    populate(inj);
+    RepublishBatch b{};
+    (void)inj.on_physical_update(2, -0.3f, 0.5);
+    inj.tick(0.5, b);
+    CHECK_EQ(b.count, 1);
+    CHECK(b.commands[0].physical == -0.3f);
+}
+
 void test_table_full_is_counted() {
     StickInjector inj;
     inj.configure(base_config());
@@ -246,6 +285,8 @@ int main() {
     RUN(test_tick_republishes_while_injecting_then_restores_physical_once);
     RUN(test_stop_mid_motion_returns_physical_within_one_tick);
     RUN(test_neutral_on_shutdown);
+    RUN(test_hand_swap_restores_bare_value);
+    RUN(test_commands_carry_bare_physical);
     RUN(test_table_full_is_counted);
     RUN(test_axis_path_limits);
     return test::finish("test_stick_injector");

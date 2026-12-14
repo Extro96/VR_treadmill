@@ -87,6 +87,20 @@ public:
     int v2_updates = 0;
 };
 
+// An older-version adapter that forwards to the 005 object through its (patched) vtable.
+class ForwardingAdapter final : public FakeDriverInput {
+public:
+    vr::IVRDriverInput* target = nullptr;
+    vr::EVRInputError CreateScalarComponent(vr::PropertyContainerHandle_t c, const char* n,
+                                            vr::VRInputComponentHandle_t* h, vr::EVRScalarType t,
+                                            vr::EVRScalarUnits u) override {
+        return target->CreateScalarComponent(c, n, h, t, u);
+    }
+    vr::EVRInputError UpdateScalarComponent(vr::VRInputComponentHandle_t c, float v, double t) override {
+        return target->UpdateScalarComponent(c, v, t);
+    }
+};
+
 constexpr vr::PropertyContainerHandle_t kLeft = 7;
 constexpr vr::PropertyContainerHandle_t kRight = 8;
 constexpr std::uint64_t kMs = 1000;
@@ -102,6 +116,15 @@ double injection_source(void*) noexcept {
     }
     const treadmill::DriverOutput o = g_machine.evaluate(g_now);
     return injection_from_output(g_config, g_machine.stop_requested(), o.speed_mdeg_per_s);
+}
+
+bool stop_flag(void*) noexcept {
+    return g_machine.stop_requested();
+}
+
+// Simulates a thread preempted after computing a non-zero injection: ignores the stop flag.
+double stale_injection_source(void*) noexcept {
+    return 0.5;
 }
 
 HandRole role_of(void*, vr::PropertyContainerHandle_t container) noexcept {
@@ -138,6 +161,7 @@ void test_end_to_end() {
     (void)add_axis_path(g_config, "/input/joystick/y");
     InputHookCallbacks callbacks{};
     callbacks.injection = &injection_source;
+    callbacks.stop = &stop_flag;
     callbacks.role = &role_of;
     callbacks.log = &count_log;
     input_hook_configure(g_config, callbacks);
@@ -223,9 +247,51 @@ void test_end_to_end() {
     CHECK_EQ(input_hook_stats().republish_errors, 0);
 }
 
+// Reinstall after uninstall (driver re-initialised), nested adapter calls, and the stop re-read
+// just before forwarding when the injection was computed before the stop.
+void test_reinstall_nested_and_late_stop() {
+    g_machine.set_stop(g_now, false);
+    ForwardingAdapter adapter;
+    adapter.target = &g_runtime;
+    InputHookCallbacks callbacks{};
+    callbacks.injection = &stale_injection_source;
+    callbacks.stop = &stop_flag;
+    callbacks.role = &role_of;
+    input_hook_configure(g_config, callbacks);
+    vr::IVRDriverInput* interfaces[2] = {&g_runtime, &adapter};
+    CHECK_EQ(input_hook_install(interfaces, 2), 2); // the earlier uninstall left a clean table
+
+    vr::IVRDriverInput* old_driver = &adapter; // a driver built against an older version
+    vr::VRInputComponentHandle_t y = 0;
+    CHECK(old_driver->CreateScalarComponent(kLeft, "/input/joystick/y", &y, vr::VRScalarType_Absolute,
+                                            vr::VRScalarUnits_NormalizedTwoSided) == vr::VRInputError_None);
+    input_hook_tick(); // resolves the role
+    CHECK(input_hook_stats().injector.targets_bound == 1);
+    CHECK_EQ(input_hook_stats().injector.components_seen, 1); // nested create recorded once
+
+    // Nested call: injection added once, not twice.
+    old_driver->UpdateScalarComponent(y, 0.1f, 0.0);
+    CHECK(g_runtime.last_value == 0.6f);
+
+    // Stop raised after the source computed 0.5: the hook re-reads the flag and sends bare.
+    g_machine.set_stop(g_now, true);
+    old_driver->UpdateScalarComponent(y, 0.1f, 0.0);
+    CHECK(g_runtime.last_value == 0.1f);
+    // Same for the republish path.
+    input_hook_tick();
+    CHECK(g_runtime.last_value == 0.1f);
+
+    g_machine.set_stop(g_now, false);
+    input_hook_tick();
+    CHECK(g_runtime.last_value == 0.6f);
+    CHECK(input_hook_uninstall(100000u));
+    CHECK(g_runtime.last_value == 0.1f);
+}
+
 } // namespace
 
 int main() {
     RUN(test_end_to_end);
+    RUN(test_reinstall_nested_and_late_stop);
     return test::finish("test_input_hook");
 }

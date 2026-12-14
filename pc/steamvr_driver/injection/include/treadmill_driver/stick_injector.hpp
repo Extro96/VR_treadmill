@@ -71,6 +71,7 @@ struct RepublishCommand {
     std::uintptr_t owner = 0; // opaque tag given at creation (the creating interface object)
     std::uint64_t handle = 0;
     float value = 0.0f;
+    float physical = 0.0f; // bare value, sent instead of value if a stop arrives meanwhile
 };
 
 struct RepublishBatch {
@@ -101,7 +102,11 @@ public:
     // Containers of candidate axes whose role is still unknown (for the glue to resolve
     // outside the lock). Returns how many were written to out (at most capacity).
     std::size_t pending_role_containers(std::uint64_t* out, std::size_t capacity) const noexcept;
-    // Role resolved by the glue. Invalid keeps the container pending.
+    // Every container holding a candidate axis (periodic re-check of roles: hands can swap).
+    std::size_t candidate_containers(std::uint64_t* out, std::size_t capacity) const noexcept;
+    // Role resolved by the glue. Invalid keeps the previous state. A component that stops being
+    // a target while it may carry an injected sum gets its bare physical value back at the next
+    // tick().
     void set_container_role(std::uint64_t container, HandRole role) noexcept;
 
     // UpdateScalarComponent observed (hook). Returns the value to forward to the original:
@@ -130,6 +135,7 @@ private:
         bool role_known = false;
         bool has_physical = false;
         bool has_sent = false;
+        bool needs_restore = false; // no longer a target, last value sent may include injection
         float physical = 0.0f;
         float last_sent = 0.0f;
     };

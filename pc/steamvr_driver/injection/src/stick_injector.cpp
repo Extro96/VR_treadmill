@@ -165,6 +165,26 @@ std::size_t StickInjector::pending_role_containers(std::uint64_t* out, std::size
     return count;
 }
 
+std::size_t StickInjector::candidate_containers(std::uint64_t* out, std::size_t capacity) const noexcept {
+    std::size_t count = 0;
+    for (const Component& c : components_) {
+        if (!c.used || !c.candidate) {
+            continue;
+        }
+        bool duplicate = false;
+        for (std::size_t i = 0; i < count; ++i) {
+            duplicate = duplicate || out[i] == c.container;
+        }
+        if (!duplicate) {
+            if (count >= capacity) {
+                break;
+            }
+            out[count++] = c.container;
+        }
+    }
+    return count;
+}
+
 void StickInjector::set_container_role(std::uint64_t container, HandRole role) noexcept {
     if (role == HandRole::Invalid) {
         return;
@@ -174,8 +194,12 @@ void StickInjector::set_container_role(std::uint64_t container, HandRole role) n
             const bool was_target = target(c);
             c.role = role;
             c.role_known = true;
-            if (!was_target && target(c)) {
+            const bool is_now_target = target(c);
+            if (!was_target && is_now_target) {
                 ++stats_.targets_bound;
+                c.needs_restore = false;
+            } else if (was_target && !is_now_target && c.has_sent) {
+                c.needs_restore = true;
             }
         }
     }
@@ -206,6 +230,21 @@ void StickInjector::tick(double injection, RepublishBatch& batch) noexcept {
     batch.count = 0;
     const bool injecting = injection != 0.0 && std::isfinite(injection);
     for (Component& c : components_) {
+        if (c.used && c.needs_restore && !target(c)) {
+            if (batch.count >= batch.commands.size()) {
+                ++stats_.targets_overflow;
+                break;
+            }
+            batch.commands[batch.count].owner = c.owner;
+            batch.commands[batch.count].handle = c.handle;
+            batch.commands[batch.count].value = combine(c.has_physical ? c.physical : 0.0f, 0.0);
+            batch.commands[batch.count].physical = batch.commands[batch.count].value;
+            ++batch.count;
+            c.needs_restore = false;
+            c.has_sent = false;
+            ++stats_.republished;
+            continue;
+        }
         if (!target(c)) {
             continue;
         }
@@ -224,6 +263,7 @@ void StickInjector::tick(double injection, RepublishBatch& batch) noexcept {
             batch.commands[batch.count].owner = c.owner;
         batch.commands[batch.count].handle = c.handle;
             batch.commands[batch.count].value = value;
+            batch.commands[batch.count].physical = combine(physical, 0.0);
             ++batch.count;
             c.last_sent = value;
             c.has_sent = true;
@@ -245,6 +285,7 @@ void StickInjector::neutral(RepublishBatch& batch) noexcept {
         batch.commands[batch.count].owner = c.owner;
         batch.commands[batch.count].handle = c.handle;
         batch.commands[batch.count].value = value;
+        batch.commands[batch.count].physical = value;
         ++batch.count;
         c.last_sent = value;
     }

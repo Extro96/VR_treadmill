@@ -144,8 +144,9 @@ DriverSettings load_settings(SettingsSource& source, SettingsDiagnostics& diagno
         hand[sizeof(hand) - 1] = '\0';
         if (std::strcmp(hand, "right") == 0) {
             inj.target_role = HandRole::RightHand;
-        } else if (std::strcmp(hand, "left") != 0 && hand[0] != '\0') {
-            diagnostics.add("target_hand inconnu : main gauche");
+        } else if (std::strcmp(hand, "left") != 0) {
+            inj.target_role = HandRole::Invalid; // never matches a device: no injection
+            diagnostics.add("target_hand doit valoir left ou right : injection nulle");
         }
     }
 

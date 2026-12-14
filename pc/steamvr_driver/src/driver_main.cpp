@@ -127,6 +127,10 @@ double injection_now(void*) noexcept {
     return injection_from_output(g_settings.injector, g_pipeline.stop_requested(), speed);
 }
 
+bool stop_flag(void*) noexcept {
+    return g_pipeline.stop_requested();
+}
+
 HandRole resolve_role(void*, vr::PropertyContainerHandle_t container) noexcept {
     vr::CVRPropertyHelpers* properties = vr::VRProperties();
     if (properties == nullptr) {
@@ -326,6 +330,7 @@ public:
 
         InputHookCallbacks callbacks{};
         callbacks.injection = &injection_now;
+        callbacks.stop = &stop_flag;
         callbacks.role = &resolve_role;
         callbacks.log = &hook_log_sink;
         callbacks.log_components = g_settings.log_components;

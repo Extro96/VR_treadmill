@@ -36,6 +36,22 @@ std::atomic<std::uint64_t> g_republish_errors{0};
 std::mutex g_mutex; // guards g_injector only
 StickInjector g_injector;
 InputHookCallbacks g_callbacks{};
+// Role resolution schedule, used by the republish thread only (reset by configure).
+std::uint64_t g_next_pending_us = 0;
+std::uint64_t g_next_full_us = 0;
+
+thread_local int t_hook_depth = 0; // static TLS: nested hook calls on this thread
+
+struct DepthGuard {
+    DepthGuard() noexcept { ++t_hook_depth; }
+    ~DepthGuard() { --t_hook_depth; }
+    DepthGuard(const DepthGuard&) = delete;
+    DepthGuard& operator=(const DepthGuard&) = delete;
+};
+
+bool stop_now() noexcept {
+    return g_callbacks.stop != nullptr && g_callbacks.stop(g_callbacks.stop_context);
+}
 
 struct InflightGuard {
     InflightGuard() noexcept { g_inflight.fetch_add(1, std::memory_order_acq_rel); }
@@ -77,8 +93,10 @@ vr::EVRInputError hooked_create_scalar(vr::IVRDriverInput* self, vr::PropertyCon
         return vr::VRInputError_InvalidParam; // unreachable: only patched vtables point here
     }
     const auto original = reinterpret_cast<CreateScalarFn>(table->create.original);
+    const bool nested = t_hook_depth > 0;
+    DepthGuard depth;
     const vr::EVRInputError result = original(self, container, name, handle, type, units);
-    if (result == vr::VRInputError_None && handle != nullptr) {
+    if (!nested && result == vr::VRInputError_None && handle != nullptr) {
         bool target = false;
         {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -104,17 +122,32 @@ vr::EVRInputError hooked_update_scalar(vr::IVRDriverInput* self, vr::VRInputComp
         return vr::VRInputError_InvalidParam;
     }
     const auto original = reinterpret_cast<UpdateScalarFn>(table->update.original);
+    if (t_hook_depth > 0) {
+        return original(self, component, value, time_offset); // nested: already handled outside
+    }
+    DepthGuard depth;
     // Injection computed now (D-21 state at this instant, stop read first by the source).
     const double injection = current_injection();
     float forwarded = value;
+    bool target = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         forwarded = g_injector.on_physical_update(component, value, injection);
+        target = g_injector.is_target(component);
+    }
+    // Stop read again just before forwarding: a stop raised while this thread was preempted
+    // since the injection was computed still wins. What remains is the window between this load
+    // and the store inside SteamVR; the next tick (one period) rewrites the bare value.
+    if (target && stop_now()) {
+        forwarded = combine(value, 0.0);
     }
     return original(self, component, forwarded, time_offset);
 }
 
 void republish(const RepublishBatch& batch) noexcept {
+    // Our own writes: if the original forwards to another patched vtable, that hook must pass
+    // the value through instead of taking it for a physical value.
+    DepthGuard depth;
     for (std::size_t i = 0; i < batch.count; ++i) {
         const RepublishCommand& command = batch.commands[i];
         auto* self = reinterpret_cast<vr::IVRDriverInput*>(command.owner);
@@ -124,7 +157,9 @@ void republish(const RepublishBatch& batch) noexcept {
             continue;
         }
         const auto original = reinterpret_cast<UpdateScalarFn>(table->update.original);
-        if (original(self, command.handle, command.value, 0.0) != vr::VRInputError_None) {
+        // A stop raised since tick() computed the batch wins (same re-check as the hook).
+        const float value = stop_now() ? command.physical : command.value;
+        if (original(self, command.handle, value, 0.0) != vr::VRInputError_None) {
             g_republish_errors.fetch_add(1, std::memory_order_relaxed);
         }
     }
@@ -136,6 +171,8 @@ void input_hook_configure(const InjectorConfig& config, const InputHookCallbacks
     std::lock_guard<std::mutex> lock(g_mutex);
     g_injector.configure(config);
     g_callbacks = callbacks;
+    g_next_pending_us = 0;
+    g_next_full_us = 0;
 }
 
 std::uint32_t input_hook_install(vr::IVRDriverInput* const* interfaces, std::size_t count) noexcept {
@@ -153,45 +190,60 @@ std::uint32_t input_hook_install(vr::IVRDriverInput* const* interfaces, std::siz
         if (known || n >= kMaxVtables) {
             continue;
         }
+        // Prepare the complete entry before any slot points to a hook: the hooks only read
+        // entries below g_table_count, published with release ordering.
         PatchedVtable& entry = g_tables[n];
         entry = PatchedVtable{};
         entry.vtable = vtable;
-        // Originals must be visible before a hook can run: patch only after recording them.
         entry.create.original = vtable[kCreateScalarSlot];
         entry.update.original = vtable[kUpdateScalarSlot];
+        entry.create.slot = vtable + kCreateScalarSlot;
+        entry.update.slot = vtable + kUpdateScalarSlot;
+        entry.create.replacement = reinterpret_cast<void*>(&hooked_create_scalar);
+        entry.update.replacement = reinterpret_cast<void*>(&hooked_update_scalar);
+        if (entry.create.original == entry.create.replacement || entry.update.original == entry.update.replacement) {
+            continue; // already ours (should not happen: duplicates are skipped above)
+        }
         g_table_count.store(n + 1, std::memory_order_release);
         VtableSlotPatch create{};
         VtableSlotPatch update{};
-        const bool create_ok = patch_vtable_slot(vtable, kCreateScalarSlot,
-                                                 reinterpret_cast<void*>(&hooked_create_scalar), create);
-        const bool update_ok = patch_vtable_slot(vtable, kUpdateScalarSlot,
-                                                 reinterpret_cast<void*>(&hooked_update_scalar), update);
-        if (create_ok) {
-            entry.create = create;
-        }
-        if (update_ok) {
-            entry.update = update;
-        }
+        const bool create_ok = patch_vtable_slot(vtable, kCreateScalarSlot, entry.create.replacement, create);
+        const bool update_ok = create_ok &&
+                               patch_vtable_slot(vtable, kUpdateScalarSlot, entry.update.replacement, update);
+        // patch_vtable_slot returned the same original that the entry already holds; only the
+        // installed flags change, which the hooks never read.
+        entry.create.installed = create.installed;
+        entry.update.installed = update.installed;
         if (create_ok && update_ok) {
             ++patched;
         } else {
             // Partial patch: undo so that the hooks never see half a table.
             (void)restore_vtable_slot(entry.create);
             (void)restore_vtable_slot(entry.update);
-            entry.create.installed = false;
-            entry.update.installed = false;
         }
     }
     return patched;
 }
 
 void input_hook_tick() noexcept {
-    // 1. Roles of candidate containers, resolved outside the lock.
+    // 1. Roles, resolved outside the lock: pending containers every 100 ms, every candidate
+    //    container every second (hands can be reassigned).
+    std::uint64_t& next_pending_us = g_next_pending_us;
+    std::uint64_t& next_full_us = g_next_full_us;
+    const std::uint64_t now = treadmill::monotonic_now_us();
     std::array<std::uint64_t, kMaxComponents> pending{};
     std::size_t pending_count = 0;
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        pending_count = g_injector.pending_role_containers(pending.data(), pending.size());
+    if (now >= next_full_us || now >= next_pending_us) {
+        const bool full = now >= next_full_us;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            pending_count = full ? g_injector.candidate_containers(pending.data(), pending.size())
+                                 : g_injector.pending_role_containers(pending.data(), pending.size());
+        }
+        next_pending_us = now + 100000u;
+        if (full) {
+            next_full_us = now + 1000000u;
+        }
     }
     if (pending_count > 0 && g_callbacks.role != nullptr) {
         for (std::size_t i = 0; i < pending_count; ++i) {
@@ -199,18 +251,21 @@ void input_hook_tick() noexcept {
             if (role == HandRole::Invalid) {
                 continue;
             }
+            bool changed = false;
             bool newly_targeted = false;
             {
                 std::lock_guard<std::mutex> lock(g_mutex);
                 const std::size_t before = g_injector.target_count();
+                const std::uint64_t bound_before = g_injector.stats().targets_bound;
                 g_injector.set_container_role(pending[i], role);
-                newly_targeted = g_injector.target_count() > before;
+                newly_targeted = g_injector.stats().targets_bound > bound_before;
+                changed = newly_targeted || g_injector.target_count() != before;
             }
-            if (g_callbacks.log_components) {
+            if (changed && g_callbacks.log_components) {
                 char line[160];
                 std::snprintf(line, sizeof(line), "conteneur %llu : main %s%s",
                               static_cast<unsigned long long>(pending[i]), to_string(role),
-                              newly_targeted ? ", axe du stick cible" : "");
+                              newly_targeted ? ", axe du stick cible" : ", n'est plus cible");
                 log_line(line);
             }
         }
@@ -227,26 +282,36 @@ void input_hook_tick() noexcept {
 }
 
 bool input_hook_uninstall(std::uint32_t timeout_us) noexcept {
-    RepublishBatch batch{};
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        g_injector.neutral(batch);
-    }
-    republish(batch); // the player's own stick value, without injection
+    // 1. No new hook call can start once the slots hold the originals again.
     bool restored = true;
     const std::uint32_t count = g_table_count.load(std::memory_order_acquire);
     for (std::uint32_t i = 0; i < count; ++i) {
         restored = restore_vtable_slot(g_tables[i].create) && restored;
         restored = restore_vtable_slot(g_tables[i].update) && restored;
     }
+    // 2. Calls already inside a hook finish (they may still publish a sum).
     const std::uint64_t start = treadmill::monotonic_now_us();
+    bool drained = true;
     while (g_inflight.load(std::memory_order_acquire) != 0) {
         if (treadmill::monotonic_now_us() - start > timeout_us) {
-            return false;
+            drained = false;
+            break;
         }
         treadmill::sleep_us(1000u);
     }
-    return restored;
+    // 3. Only now the player's bare stick value, through the originals: nothing of ours can
+    //    overwrite it afterwards.
+    RepublishBatch batch{};
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_injector.neutral(batch);
+    }
+    republish(batch);
+    if (restored && drained) {
+        // A later install (driver re-initialised) patches again from a clean table.
+        g_table_count.store(0, std::memory_order_release);
+    }
+    return restored && drained;
 }
 
 InputHookStats input_hook_stats() noexcept {

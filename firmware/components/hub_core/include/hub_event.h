@@ -19,7 +19,7 @@ typedef enum {
     HUB_EVT_WIFI_AP_STARTED,
     HUB_EVT_WIFI_WPS_STARTED,
     HUB_EVT_WIFI_WPS_DONE,       /* arg: 1 success, 0 failure */
-    HUB_EVT_WIFI_CREDENTIALS_SET,
+    HUB_EVT_WIFI_CREDENTIALS_SET, /* arg: 1 saved from the hub page (to try), 0 after a successful trial */
     HUB_EVT_PROFILE_CHANGED,
     HUB_EVT_DRIVER_CONNECTED,    /* config TCP 8083 client attached */
     HUB_EVT_DRIVER_DISCONNECTED,

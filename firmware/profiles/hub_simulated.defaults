@@ -15,6 +15,10 @@ CONFIG_HTTPD_MAX_URI_LEN=64
 CONFIG_ESP_WIFI_SOFTAP_SUPPORT=y
 CONFIG_ESP_WIFI_NVS_ENABLED=n
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=4096
+# The AS5600 is owned by core 1 (acquisition). Keep every network task on
+# core 0, as the proven onboard bench isolates I2C from Wi-Fi/lwIP.
+CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
 # Pins are not fixed yet in the board contract: set them with menuconfig.
 CONFIG_TVR_STATUS_LED_ENABLE=n
 CONFIG_TVR_STATUS_BUTTON_ENABLE=n

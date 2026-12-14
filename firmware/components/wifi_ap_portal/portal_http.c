@@ -127,7 +127,8 @@ esp_err_t portal_http_register(httpd_handle_t server)
         ESP_ERROR_CHECK(register_once(server, &probes[i]));
     }
     static const httpd_uri_t post = {.uri = "/api/wifi", .method = HTTP_POST, .handler = wifi_post};
-    static const httpd_uri_t stat = {.uri = "/api/wifi", .method = HTTP_GET, .handler = wifi_status};
+    /* GET /api/wifi belongs to the hub page; the trial result has its own route. */
+    static const httpd_uri_t stat = {.uri = "/api/wifi/try", .method = HTTP_GET, .handler = wifi_status};
     static const httpd_uri_t wps = {.uri = "/api/wifi/wps", .method = HTTP_POST, .handler = wps_post};
     ESP_ERROR_CHECK(register_once(server, &post));
     ESP_ERROR_CHECK(register_once(server, &stat));

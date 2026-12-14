@@ -99,7 +99,7 @@ esp_err_t captive_dns_start(void)
         return ESP_FAIL;
     }
     s_run = true;
-    s_task = xTaskCreateStatic(dns_task, "captive_dns", DNS_STACK, NULL, 4, s_stack, &s_tcb);
+    s_task = xTaskCreateStaticPinnedToCore(dns_task, "captive_dns", DNS_STACK, NULL, 4, s_stack, &s_tcb, 0); /* off the I2C core */
     ESP_LOGI(TAG, "DNS captif actif");
     return ESP_OK;
 }

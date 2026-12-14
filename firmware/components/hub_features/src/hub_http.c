@@ -28,6 +28,8 @@
 #include "magnet_test.h"
 
 #define HUB_HTTP_SESSIONS   3
+#define HUB_HTTP_CORE       0 /* Off the acquisition core. */
+#define HUB_HTTP_PRIORITY   4 /* Below service (5) and acquisition (10). */
 #define HUB_HTTP_JSON_MAX   384U
 #define HUB_HTTP_REBOOT_MS  500U
 
@@ -215,7 +217,7 @@ static esp_err_t prv_wifi_connect(httpd_req_t* req)
         {
             s_settings.wifi = creds;
             ret = prv_json(req, "202 Accepted", "{\"result\":\"trying\"}");
-            hub_event_publish(HUB_EVT_WIFI_CREDENTIALS_SET, 0, 0);
+            hub_event_publish(HUB_EVT_WIFI_CREDENTIALS_SET, 1, 0); /* arg 1: saved by the hub, try them */
         }
         memset(&creds, 0, sizeof(creds));
     }
@@ -319,6 +321,10 @@ int hub_http_start(void)
     int ret = 0;
     size_t i;
     config.server_port = HUB_HTTP_PORT;
+    /* Same rule as the bench HTTP server: network work never runs on the I2C
+     * acquisition core (core 1), and stays below the service priority. */
+    config.core_id = HUB_HTTP_CORE;
+    config.task_priority = HUB_HTTP_PRIORITY;
     config.max_open_sockets = HUB_HTTP_SESSIONS;
     config.max_uri_handlers = (sizeof(routes) / sizeof(routes[0])) + HUB_HTTP_EXTRA_HANDLERS;
     config.lru_purge_enable = true;

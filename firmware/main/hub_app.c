@@ -40,6 +40,19 @@ static uint64_t session;      /* UD01 session, new at each boot. */
 static uint32_t ud01_sequence; /* Acquisition task only. */
 static ud01_slot_t ud01_slot;  /* Acquisition -> service, lock-free. */
 
+/* Credentials saved from the hub's Wi-Fi tab: try them like the portal does. */
+static void prv_on_credentials(const hub_event_t* event, void* ctx)
+{
+    hub_settings_t stored;
+    (void)ctx;
+    if ((event->arg == 1) && (hub_profile_store_load(&stored) != HUB_PROFILE_ERR_IO) &&
+        hub_wifi_credentials_present(&stored.wifi))
+    {
+        (void)wifi_prov_apply_credentials(&stored.wifi);
+    }
+    memset(&stored, 0, sizeof(stored));
+}
+
 static void prv_on_long_hold(uint64_t now_us)
 {
     hub_state_set_flag(HUB_FLAG_RESET_COUNTDOWN, false);
@@ -124,6 +137,7 @@ int32_t hub_app_start(void)
         ret = -1;
     }
     wifi_ap_portal_hub_bind();
+    (void)hub_event_subscribe(HUB_EVT_WIFI_CREDENTIALS_SET, prv_on_credentials, NULL);
     if (wifi_prov_start(&settings.wifi) != WIFI_PROV_OK)
     {
         ret = -1;

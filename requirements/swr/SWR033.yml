@@ -17,7 +17,7 @@ normative: true
 phase: banc_capteur
 policy: U07_application_statique_SDK_encadre
 ref: ''
-reviewed: null
+reviewed: 8cvfo5-sXlXFe2UYP20xAMDRQUvzB6ZdNhUG7Vyu4jk=
 source: |
   docs/conception-detaillee/reseau-visualisation.md ; firmware-capteur.md ; U06/U07 ; D-09 ; docs/sources/historique-contraintes-memoire.json
 status: solution_proposee_sous_contraintes_utilisateur

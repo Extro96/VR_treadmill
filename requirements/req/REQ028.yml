@@ -14,7 +14,7 @@ links: []
 normative: true
 phase: hub_configuration
 ref: ''
-reviewed: null
+reviewed: A35DvldbGTq9xdv3fdXVN264JGTlCFMgFLCCEO4cbXs=
 source: |
   U08 (questions) ; U10 ; U11 ; U12 (canal TCP validé) ; D-24 ; docs/conception-detaillee/hub-configuration.md §6
 status: derive_propose

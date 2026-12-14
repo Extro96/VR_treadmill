@@ -133,6 +133,7 @@ rien installer :
 | --- | --- | --- | --- |
 | Portail captif (§2, §3) | Rejoindre `TreadmillVR-XXXX`, la page s’ouvre, choisir le réseau, saisir le mot de passe | Aucune : navigateur et réglages Wi-Fi du téléphone | **Chemin principal**, toujours présent |
 | WPS bouton-poussoir (`esp_wifi_wps`, PBC) | Appuyer sur le bouton WPS de la box puis appuyer brièvement sur le bouton du tapis : aucune saisie | Aucune | **Retenu en complément** : c’est le seul chemin sans saisie du mot de passe |
+| Scan d’un QR code Wi-Fi dans le hub (photo) | Bouton du hub, photo du QR code de la box, SSID et mot de passe préremplis | Aucune : navigateur | **Optionnel, non retenu** : trop coûteux pour le moment (≈ 48 Ko gzip), voir ci-dessous et SWR057 |
 | Wi-Fi Easy Connect (DPP) | Scanner un QR code depuis les réglages Wi-Fi d’Android | Aucune sur Android, non pris en charge par iOS | Écarté pour l’instant : pas d’iOS, QR à imprimer par appareil |
 | Provisionnement BLE Espressif | Application *ESP BLE Provisioning* | Oui, tierce | Écarté (U10) |
 | SmartConfig / ESP-Touch | Application ESP-Touch | Oui, tierce ; v1 non chiffré | Écarté |
@@ -157,6 +158,36 @@ Conclusion : sans application, le Bluetooth ne couvre pas l’iPhone. Il
 coûte une partition plus grande, environ 90 Ko de RAM pendant la mise en
 service et un client à développer, pour un bénéfice limité à Android et
 aux PC. Le portail captif et le WPS restent recommandés.
+
+### Scan d’un QR code Wi-Fi dans le hub (optionnel, non retenu)
+
+> **Note** : fonction étudiée et prototypée le 14 décembre 2026 (commit
+> f3f7195, annulé), puis écartée par Extro car **trop coûteuse pour le
+> moment** : environ 48 Ko gzip, soit une application portée d’environ
+> 886 à 934 Ko sur une partition de 1 Mio. Elle reste une option si la
+> partition d’application est agrandie. Exigence non normative : SWR057.
+
+- **Besoin** : préremplir le SSID et le mot de passe en photographiant le
+  QR code Wi-Fi de la box (au dos de la box, ou partagé par un autre
+  téléphone), au lieu de les saisir.
+- **Format** : texte en clair `WIFI:T:<WPA|WEP|nopass>;S:<ssid>;P:<mot de passe>;H:<true|false>;;`,
+  champs dans un ordre quelconque, valeurs éventuellement entre guillemets,
+  échappements `\;` `\:` `\,` `\\` `\"`. Un QR code Wi-Fi vaut donc le mot de passe lui-même.
+- **Caméra** : le flux vidéo en direct (`getUserMedia`) exige HTTPS ; le hub
+  est en HTTP sur 192.168.4.1 et la mini-fenêtre du portail captif le
+  bloque souvent. On utilise donc un champ fichier
+  `<input type="file" accept="image/*" capture="environment">`, qui ouvre
+  l’appareil photo sur Android comme sur iPhone.
+- **Décodage** : image réduite à 1024 px de côté (puis 640 px en second
+  essai) pour la mémoire du téléphone ; `BarcodeDetector` quand le
+  navigateur l’offre (Chrome Android, 0 Ko), sinon jsQR 1.4.0
+  (Apache 2.0, minifié : 130 Ko, **≈ 47,7 Ko gzip**) embarqué et servi en
+  `/qr.js`, chargé seulement au premier scan et mis en cache.
+- **Sécurité et ergonomie** : les champs sont seulement préremplis,
+  l’utilisateur clique toujours sur « Essayer » ; messages distincts pour
+  « aucun QR code lisible » et « QR code non Wi-Fi ».
+- **Variante sans coût** : `BarcodeDetector` seul, sans jsQR : 0 Ko, mais
+  ni iPhone ni Firefox.
 
 ### WPS bouton-poussoir
 
@@ -541,6 +572,10 @@ Tranché par Extro le 14 décembre 2026 (U10) :
 
 Tranché ensuite (U12, D-25) : AS5600 en 3,3 V conservé, canal TCP ouvert
 par le driver retenu, Bluetooth abandonné.
+
+Écarté pour le moment (14 décembre 2026) : le **scan d’un QR code Wi-Fi**
+dans le hub, trop coûteux (≈ 48 Ko gzip, application à ≈ 934 Ko sur
+1 Mio). Il reste documenté en option au §4 et dans SWR057.
 
 Encore ouverts :
 

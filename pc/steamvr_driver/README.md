@@ -30,7 +30,10 @@ Driver OpenVR qui ajoute la vitesse du tapis au stick gauche de la manette réel
 
 Aucune source fiable ne dit si Bonelab bascule le sprint au clic ou exige un maintien. Des joueurs de Boneworks décrivent un clic qui suffit sur les manettes Touch, ainsi qu’une double poussée du stick. Le mode reste donc réglable, et c’est l’essai en jeu qui tranchera.
 
-Le sprint n’agit que si l’injection est non nulle. Il est évalué par le thread de republication et publié avec un horodatage : sans évaluation depuis 50 ms, l’appui tombe. Le clic revient à sa valeur physique dès l’arrêt, la perte de lien ou le déchargement, avec la même fenêtre de neutralisation que l’axe. Aucun seuil n’est fourni : à 0, le sprint reste inactif.
+Le sprint n’agit que si l’injection est non nulle. Il est évalué par le thread de republication et publié avec un horodatage : sans évaluation depuis 50 ms, l’appui tombe. Le clic revient à sa valeur physique dès l’arrêt, la perte de lien ou le déchargement, avec la même fenêtre de neutralisation que l’axe. Aucun seuil n’est fourni : à 0, le sprint reste inactif. Limites connues :
+- en mode `pulse`, une coupure brève du lien suivie d’un retour au-dessus du seuil redonne un clic, ce qui peut couper le sprint dans un jeu qui le bascule au clic ;
+- la durée du clic est arrondie à la période de republication : garder `sprint_pulse_ms` au moins égal à deux périodes ;
+- le clic est déduit de chaque chemin de `stick_axis_paths` : un axe de trackpad configuré entraînerait aussi `/input/trackpad/click`.
 
 **Calcul.** La valeur transmise vaut `clamp(physique + injection, -1, 1)`. L’injection se calcule à chaque appel : `sens × vitesse angulaire D-21 / stick_full_scale_deg_per_s`, bornée par `max_injection`. La valeur physique du joueur est toujours conservée.
 

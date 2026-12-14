@@ -22,7 +22,6 @@
 		"sprint_mode": "pulse",
 		"sprint_pulse_ms": 100,
 
-
 		"debug_treadmill_device": false,
 		"log_scalar_components": true
 	}

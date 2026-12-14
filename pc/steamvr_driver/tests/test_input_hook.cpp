@@ -164,11 +164,12 @@ void test_end_to_end() {
     callbacks.stop = &stop_flag;
     callbacks.role = &role_of;
     callbacks.log = &count_log;
-    input_hook_configure(g_config, callbacks);
+    CHECK(input_hook_configure(g_config, callbacks));
 
     vr::IVRDriverInput* interfaces[3] = {&g_runtime, nullptr, &g_runtime_v2};
     CHECK_EQ(input_hook_install(interfaces, 3), 2);
     CHECK_EQ(input_hook_install(interfaces, 3), 0); // already patched
+    CHECK(!input_hook_configure(g_config, callbacks)); // never while hooks are installed
 
     // The controller driver (version 005) creates its components through a virtual call.
     vr::IVRDriverInput* controller = &g_runtime;
@@ -215,7 +216,7 @@ void test_end_to_end() {
     CHECK(g_runtime.last_value == 0.2f);
     g_runtime.last_value = -9.0f;
     input_hook_tick();
-    CHECK(g_runtime.last_value == -9.0f); // already bare: nothing to resend
+    CHECK(g_runtime.last_value == 0.2f); // settle window: bare value rewritten
     // Stop again while injecting, this time with only ticks.
     g_machine.set_stop(g_now, false);
     (void)g_machine.on_measurement(g_now, 100000, 0); // owner event: requalification latched
@@ -257,7 +258,7 @@ void test_reinstall_nested_and_late_stop() {
     callbacks.injection = &stale_injection_source;
     callbacks.stop = &stop_flag;
     callbacks.role = &role_of;
-    input_hook_configure(g_config, callbacks);
+    CHECK(input_hook_configure(g_config, callbacks));
     vr::IVRDriverInput* interfaces[2] = {&g_runtime, &adapter};
     CHECK_EQ(input_hook_install(interfaces, 2), 2); // the earlier uninstall left a clean table
 

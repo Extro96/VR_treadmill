@@ -167,12 +167,18 @@ void republish(const RepublishBatch& batch) noexcept {
 
 } // namespace
 
-void input_hook_configure(const InjectorConfig& config, const InputHookCallbacks& callbacks) noexcept {
+bool input_hook_configure(const InjectorConfig& config, const InputHookCallbacks& callbacks) noexcept {
+    if (g_table_count.load(std::memory_order_acquire) != 0) {
+        // Hooks installed, or a previous uninstall could not drain them: g_callbacks is read
+        // without a lock by the hooks and must not change under them.
+        return false;
+    }
     std::lock_guard<std::mutex> lock(g_mutex);
     g_injector.configure(config);
     g_callbacks = callbacks;
     g_next_pending_us = 0;
     g_next_full_us = 0;
+    return true;
 }
 
 std::uint32_t input_hook_install(vr::IVRDriverInput* const* interfaces, std::size_t count) noexcept {
@@ -300,7 +306,9 @@ bool input_hook_uninstall(std::uint32_t timeout_us) noexcept {
         treadmill::sleep_us(1000u);
     }
     // 3. Only now the player's bare stick value, through the originals: nothing of ours can
-    //    overwrite it afterwards.
+    //    overwrite it afterwards. If the controller driver published a newer physical value
+    //    between steps 1 and 3, this rewrites the slightly older one we stored (no injection);
+    //    its next update corrects it.
     RepublishBatch batch{};
     {
         std::lock_guard<std::mutex> lock(g_mutex);

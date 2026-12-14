@@ -16,7 +16,11 @@
 // original functions, the property reader, the logger), so a SteamVR-internal lock can never
 // be acquired in the opposite order. Consequence, bounded and documented: a republish racing a
 // physical update from the controller's own thread can reorder the two writes; the next tick
-// (one period later) writes the up-to-date sum again.
+// (one period later) writes the up-to-date sum again. A stop is re-read right before every
+// forward; a sum that still lands late is overwritten at every tick of the settle window.
+// Vtable slot writes are atomic stores, while SteamVR's virtual calls load them non-atomically:
+// a formal data race (reported by TSan), benign on x86-64 where aligned pointer loads and
+// stores are single instructions; inherent to any vtable interposition.
 #pragma once
 
 #include <cstddef>
@@ -59,8 +63,9 @@ struct InputHookStats {
 constexpr std::size_t kCreateScalarSlot = 2;
 constexpr std::size_t kUpdateScalarSlot = 3;
 
-// Configures the injector and stores the callbacks. Call before install().
-void input_hook_configure(const InjectorConfig& config, const InputHookCallbacks& callbacks) noexcept;
+// Configures the injector and stores the callbacks. Call before install(). Refused (false)
+// while vtables are patched, including after an uninstall that could not drain the hooks.
+bool input_hook_configure(const InjectorConfig& config, const InputHookCallbacks& callbacks) noexcept;
 
 // Patches the vtables of the given interface objects (null entries and duplicates skipped).
 // Returns the number of vtables patched by this call.

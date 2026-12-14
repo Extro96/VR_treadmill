@@ -13,8 +13,8 @@
 //   * injection = injection_from_output(): 0 whenever a stop is requested (read first,
 //     lock-free), whenever the gain is not configured, and whenever the D-21 output is 0.
 //   * tick() is the injector's own cadence (republish thread): it republishes every target
-//     while the injection is non-zero, and once more with the bare physical value when the
-//     injection has returned to zero, so a stale sum never stays on the stick.
+//     while the injection is non-zero, then the bare physical value at every tick of a settle
+//     window (kSettleTicks), so that a sum written late by another thread never stays.
 //
 // Threading: StickInjector itself is NOT synchronized. The glue owns one mutex around every
 // call, and never holds it while calling back into SteamVR (see src/driver_runtime.cpp).
@@ -39,6 +39,11 @@ constexpr std::size_t kMaxAxisPaths = 4;
 constexpr std::size_t kAxisPathBytes = 64;
 constexpr std::size_t kMaxComponents = 64;  // scalar components tracked (all drivers)
 constexpr std::size_t kMaxTargets = 8;       // stick axes injected at once
+// After the last injected write, the bare value is rewritten at every tick during this many
+// ticks (0.5 s at 250 Hz). It closes the race where another thread writes an injected sum late,
+// after a stop: such a write is corrected within one period, as long as it lands inside the
+// window. Writes cost nothing to the player: the value is their own stick.
+constexpr std::uint32_t kSettleTicks = 125;
 
 struct InjectorConfig {
     bool enabled = false;
@@ -135,7 +140,7 @@ private:
         bool role_known = false;
         bool has_physical = false;
         bool has_sent = false;
-        bool needs_restore = false; // no longer a target, last value sent may include injection
+        std::uint32_t settle_ticks = 0; // bare-value rewrites left after an injected write
         float physical = 0.0f;
         float last_sent = 0.0f;
     };

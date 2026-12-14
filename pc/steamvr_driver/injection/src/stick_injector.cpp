@@ -197,9 +197,8 @@ void StickInjector::set_container_role(std::uint64_t container, HandRole role) n
             const bool is_now_target = target(c);
             if (!was_target && is_now_target) {
                 ++stats_.targets_bound;
-                c.needs_restore = false;
             } else if (was_target && !is_now_target && c.has_sent) {
-                c.needs_restore = true;
+                c.settle_ticks = kSettleTicks; // bare value back, see tick()
             }
         }
     }
@@ -223,6 +222,11 @@ float StickInjector::on_physical_update(std::uint64_t handle, float value, doubl
     const float out = combine(value, injection);
     c->last_sent = out;
     c->has_sent = true;
+    if (injection != 0.0) {
+        // This write may land late (thread preempted after its last stop check): the bare
+        // value will be rewritten at every tick of the settle window once the injection is 0.
+        c->settle_ticks = kSettleTicks;
+    }
     return out;
 }
 
@@ -230,45 +234,43 @@ void StickInjector::tick(double injection, RepublishBatch& batch) noexcept {
     batch.count = 0;
     const bool injecting = injection != 0.0 && std::isfinite(injection);
     for (Component& c : components_) {
-        if (c.used && c.needs_restore && !target(c)) {
-            if (batch.count >= batch.commands.size()) {
-                ++stats_.targets_overflow;
-                break;
-            }
-            batch.commands[batch.count].owner = c.owner;
-            batch.commands[batch.count].handle = c.handle;
-            batch.commands[batch.count].value = combine(c.has_physical ? c.physical : 0.0f, 0.0);
-            batch.commands[batch.count].physical = batch.commands[batch.count].value;
-            ++batch.count;
-            c.needs_restore = false;
-            c.has_sent = false;
-            ++stats_.republished;
+        if (!c.used || !c.candidate) {
             continue;
         }
-        if (!target(c)) {
+        const bool is_target = target(c);
+        const float physical = c.has_physical ? c.physical : 0.0f;
+        const float bare = combine(physical, 0.0);
+        float value = bare;
+        bool send = false;
+        if (is_target && injecting) {
+            // Own cadence, independent of the controller driver.
+            value = combine(physical, injection);
+            c.settle_ticks = kSettleTicks;
+            send = true;
+        } else if (c.settle_ticks > 0) {
+            // Injection gone (zero, stop, link lost) or no longer a target: the bare value is
+            // rewritten every tick for the whole window, so that a sum written late by another
+            // thread never stays on the stick longer than one period after the window began.
+            --c.settle_ticks;
+            send = true;
+        } else if (is_target && c.has_sent && c.last_sent != bare) {
+            send = true;
+        }
+        if (!send) {
             continue;
         }
         if (batch.count >= batch.commands.size()) {
             ++stats_.targets_overflow;
             break;
         }
-        const float physical = c.has_physical ? c.physical : 0.0f;
-        const float value = combine(physical, injecting ? injection : 0.0);
-        // While injecting: republish every tick (own cadence, independent of the controller
-        // driver). At zero: republish only if what SteamVR last received differs.
-        if (injecting || !c.has_sent || c.last_sent != value) {
-            if (!injecting && !c.has_sent) {
-                continue; // never touched this component: leave it to its own driver
-            }
-            batch.commands[batch.count].owner = c.owner;
-        batch.commands[batch.count].handle = c.handle;
-            batch.commands[batch.count].value = value;
-            batch.commands[batch.count].physical = combine(physical, 0.0);
-            ++batch.count;
-            c.last_sent = value;
-            c.has_sent = true;
-            ++stats_.republished;
-        }
+        RepublishCommand& command = batch.commands[batch.count++];
+        command.owner = c.owner;
+        command.handle = c.handle;
+        command.value = value;
+        command.physical = bare;
+        c.last_sent = value;
+        c.has_sent = true;
+        ++stats_.republished;
     }
 }
 
@@ -278,9 +280,10 @@ void StickInjector::neutral(RepublishBatch& batch) noexcept {
         if (batch.count >= batch.commands.size()) {
             break;
         }
-        if (!target(c) || !c.has_sent) {
+        if (!c.used || !c.candidate || !c.has_sent || (!target(c) && c.settle_ticks == 0)) {
             continue;
         }
+        c.settle_ticks = 0;
         const float value = combine(c.has_physical ? c.physical : 0.0f, 0.0);
         batch.commands[batch.count].owner = c.owner;
         batch.commands[batch.count].handle = c.handle;

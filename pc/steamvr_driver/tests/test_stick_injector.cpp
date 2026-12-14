@@ -159,10 +159,13 @@ void test_tick_republishes_while_injecting_then_restores_physical_once() {
     CHECK_EQ(b.count, 1);
     CHECK(b.commands[0].value == 0.25f);
 
-    // Injection back to zero: the bare physical value is written once, then nothing.
-    inj.tick(0.0, b);
-    CHECK_EQ(b.count, 1);
-    CHECK(b.commands[0].value == -0.25f);
+    // Injection back to zero: the bare physical value is written at every tick of the settle
+    // window (a late injected write by another thread is overwritten), then nothing.
+    for (std::uint32_t i = 0; i < kSettleTicks; ++i) {
+        inj.tick(0.0, b);
+        CHECK_EQ(b.count, 1);
+        CHECK(b.commands[0].value == -0.25f);
+    }
     inj.tick(0.0, b);
     CHECK_EQ(b.count, 0);
 }
@@ -182,9 +185,19 @@ void test_stop_mid_motion_returns_physical_within_one_tick() {
     // A physical update during the stop forwards the bare value immediately.
     CHECK(inj.on_physical_update(2, 0.1f, stopped) == 0.1f);
     inj.tick(stopped, b);
-    CHECK_EQ(b.count, 0); // already the bare value
-    // Without a physical update, the next tick restores it.
-    inj.tick(0.5, b);
+    CHECK_EQ(b.count, 1); // settle window: bare value rewritten
+    CHECK(b.commands[0].value == 0.1f);
+    // Late injected write from a preempted thread after the stop: the next tick overwrites it.
+    CHECK(inj.on_physical_update(2, 0.1f, 0.5) == 0.6f);
+    inj.tick(stopped, b);
+    CHECK_EQ(b.count, 1);
+    CHECK(b.commands[0].value == 0.1f);
+    // Even at the very end of the window, a late write re-opens it.
+    for (std::uint32_t i = 0; i < kSettleTicks + 5; ++i) {
+        inj.tick(stopped, b);
+    }
+    CHECK_EQ(b.count, 0);
+    (void)inj.on_physical_update(2, 0.1f, 0.5);
     inj.tick(stopped, b);
     CHECK_EQ(b.count, 1);
     CHECK(b.commands[0].value == 0.1f);
@@ -225,9 +238,17 @@ void test_hand_swap_restores_bare_value() {
     }
     CHECK(restored);
     CHECK(injected_new);
-    inj.tick(0.5, b);
+    // The old target only ever receives its bare value, for the settle window, then nothing.
+    for (std::uint32_t t = 0; t < kSettleTicks + 2; ++t) {
+        inj.tick(0.5, b);
+        for (std::size_t i = 0; i < b.count; ++i) {
+            if (b.commands[i].handle == 2) {
+                CHECK(b.commands[i].value == 0.1f);
+            }
+        }
+    }
     for (std::size_t i = 0; i < b.count; ++i) {
-        CHECK(b.commands[i].handle != 2); // restored once, then left alone
+        CHECK(b.commands[i].handle != 2);
     }
 }
 

@@ -334,7 +334,10 @@ public:
         callbacks.role = &resolve_role;
         callbacks.log = &hook_log_sink;
         callbacks.log_components = g_settings.log_components;
-        input_hook_configure(g_settings.injector, callbacks);
+        if (!input_hook_configure(g_settings.injector, callbacks)) {
+            driver_log("interception precedente non dechargee proprement : driver inactif");
+            return vr::VRInitError_Driver_Failed;
+        }
 
         // Every IVRDriverInput version the runtime serves: each may be a distinct class.
         static const char* const kVersions[] = {"IVRDriverInput_005", "IVRDriverInput_004", "IVRDriverInput_003",

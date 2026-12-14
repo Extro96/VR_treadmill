@@ -41,7 +41,12 @@ public:
         if (e == nullptr) {
             return false;
         }
-        std::strncpy(out, e->s, size);
+        // Bounded copy without strncpy (deprecated under MSVC /W4 /WX).
+        std::size_t n = 0;
+        for (; n + 1 < size && e->s[n] != '\0'; ++n) {
+            out[n] = e->s[n];
+        }
+        out[n] = '\0';
         return true;
     }
     bool get_double(const char* key, double& out) override {

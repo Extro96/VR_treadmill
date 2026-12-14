@@ -38,7 +38,7 @@ enum class HandRole : std::int32_t {
 
 constexpr std::size_t kMaxAxisPaths = 4;
 constexpr std::size_t kAxisPathBytes = 64;
-constexpr std::size_t kMaxComponents = 64;  // scalar components tracked (all drivers)
+constexpr std::size_t kMaxComponents = 64;  // candidate components tracked (stick axes, touches)
 constexpr std::size_t kMaxTargets = 16;      // stick axes and touch booleans written at once
 // After the last injected write, the bare value is rewritten at every tick during this many
 // ticks (0.5 s at 250 Hz). It closes the race where another thread writes an injected sum late,
@@ -63,7 +63,9 @@ struct InjectorConfig {
     // Force the stick's touch boolean ("<stick>/touch", derived from each axis path) to true
     // while the injection is non-zero, ORed with the physical value. Some games ignore the
     // stick, or change the hand pose, without touch.
-    bool force_touch = true;
+    // Off by default: on the Steam Frame the injected axis works in game without touch
+    // (14 December 2026); the controller test UI only displays it with touch.
+    bool force_touch = false;
 };
 
 // "/input/thumbstick/y" -> "/input/thumbstick/touch". False if the path has no parent segment
@@ -98,10 +100,10 @@ struct RepublishBatch {
 };
 
 struct InjectorStats {
-    std::uint64_t components_seen = 0;      // CreateScalarComponent calls observed
-    std::uint64_t components_dropped = 0;   // table full
+    std::uint64_t components_seen = 0;      // Create{Scalar,Boolean}Component calls observed
+    std::uint64_t components_ignored = 0;   // not a candidate path: not tracked
+    std::uint64_t components_dropped = 0;   // candidate lost: table full
     std::uint64_t targets_bound = 0;        // components that became targets
-    std::uint64_t unknown_updates = 0;      // updates for handles never seen created
     std::uint64_t physical_updates = 0;     // updates of target components (physical side)
     std::uint64_t republished = 0;          // commands returned by tick()
     std::uint64_t targets_overflow = 0;     // ticks with more targets than kMaxTargets

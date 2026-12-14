@@ -267,7 +267,7 @@ void log_status(std::uint64_t now) noexcept {
     char line[300];
     std::snprintf(line, sizeof(line),
                   "etat %s, %.1f deg/s, arret %s, mesures %llu, perimees %llu, cibles liees %llu, "
-                  "mises a jour physiques %llu, republications %llu, erreurs %llu, poignees inconnues %llu",
+                  "mises a jour physiques %llu, republications %llu, erreurs %llu, composants candidats perdus %llu",
                   treadmill::to_string(out.state), static_cast<double>(out.angular_mdeg_per_s) / 1000.0,
                   g_pipeline.stop_requested() ? "oui" : "non", static_cast<unsigned long long>(stats.measurements),
                   static_cast<unsigned long long>(stats.stale),
@@ -275,7 +275,7 @@ void log_status(std::uint64_t now) noexcept {
                   static_cast<unsigned long long>(hook.injector.physical_updates),
                   static_cast<unsigned long long>(hook.injector.republished),
                   static_cast<unsigned long long>(hook.republish_errors),
-                  static_cast<unsigned long long>(hook.injector.unknown_updates));
+                  static_cast<unsigned long long>(hook.injector.components_dropped));
     driver_log(line);
 }
 

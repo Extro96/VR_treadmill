@@ -167,6 +167,15 @@ void StickInjector::on_component_created(std::uintptr_t owner, std::uint64_t con
                                          std::uint64_t handle, bool boolean) noexcept {
     ++stats_.components_seen;
     Component* slot = find(handle); // a handle reused by the runtime replaces the old entry
+    if (!name_matches(name, boolean)) {
+        // Only candidates are tracked, so that the other components of every driver (buttons,
+        // triggers, trackers, reconnections) can never fill the table before the stick.
+        ++stats_.components_ignored;
+        if (slot != nullptr) {
+            *slot = Component{};
+        }
+        return;
+    }
     if (slot == nullptr) {
         for (Component& c : components_) {
             if (!c.used) {
@@ -185,7 +194,7 @@ void StickInjector::on_component_created(std::uintptr_t owner, std::uint64_t con
     slot->handle = handle;
     slot->container = container;
     slot->boolean = boolean;
-    slot->candidate = name_matches(name, boolean);
+    slot->candidate = true;
     // Inherit a role already resolved for the same container.
     for (const Component& c : components_) {
         if (&c != slot && c.used && c.container == container && c.role_known) {
@@ -264,8 +273,7 @@ void StickInjector::set_container_role(std::uint64_t container, HandRole role) n
 float StickInjector::on_physical_update(std::uint64_t handle, float value, double injection) noexcept {
     Component* c = find(handle);
     if (c == nullptr) {
-        ++stats_.unknown_updates;
-        return value;
+        return value; // not a candidate (or created before the hooks)
     }
     if (c->boolean) {
         return value; // not ours to interpret
@@ -293,7 +301,6 @@ float StickInjector::on_physical_update(std::uint64_t handle, float value, doubl
 bool StickInjector::on_physical_update_bool(std::uint64_t handle, bool value, double injection) noexcept {
     Component* c = find(handle);
     if (c == nullptr) {
-        ++stats_.unknown_updates;
         return value;
     }
     if (!c->boolean) {

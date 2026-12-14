@@ -262,8 +262,9 @@ void test_touch_forced_and_stop() {
     callbacks.injection = &injection_source;
     callbacks.stop = &stop_flag;
     callbacks.role = &role_of;
-    InjectorConfig config = g_config; // force_touch defaults to true
-    CHECK(config.force_touch);
+    InjectorConfig config = g_config;
+    CHECK(!config.force_touch); // off by default
+    config.force_touch = true;
     CHECK(input_hook_configure(config, callbacks));
     FakeDriverInput runtime;
     vr::IVRDriverInput* interfaces[1] = {&runtime};

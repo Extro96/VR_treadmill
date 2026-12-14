@@ -2,7 +2,7 @@
 
 Driver OpenVR qui ajoute la vitesse du tapis au stick gauche de la manette réelle, selon la décision [D-22](../../docs/decisions.md). Il embarque le cœur `pc/core` : réception UDP `UD01`, abonnement `US01` et machine d’états D-21. L’arrêt reste prioritaire.
 
-État au 14 décembre 2026 : premier essai réel réussi sur le PC d’Extro avec le Steam Frame. Le driver est chargé, la manette gauche est liée par `/input/thumbstick/x` et `/y`, l’injection est republiée à environ 250 Hz sans erreur et l’UDP arrive à 100 mesures/s. Le forçage du touch a été ajouté ensuite et reste à essayer. Les tests hors SteamVR passent sous Linux (GCC 13, Clang 18) et sous Windows (MSVC 19.44, au commit `d3387a5`).
+État au 14 décembre 2026 : premier essai réel réussi sur le PC d’Extro avec le Steam Frame. Le driver est chargé, la manette gauche est liée par `/input/thumbstick/x` et `/y`, l’injection est republiée à environ 250 Hz sans erreur et l’UDP arrive à 100 mesures/s. En jeu, l’injection fonctionne sans toucher le stick. Le forçage du touch, ajouté ensuite en option désactivée, reste à essayer. Les tests hors SteamVR passent sous Linux (GCC 13, Clang 18) et sous Windows (MSVC 19.44, au commit `d3387a5`).
 
 ## Contenu
 
@@ -20,9 +20,9 @@ Driver OpenVR qui ajoute la vitesse du tapis au stick gauche de la manette réel
 
 **Interposition.** À l’initialisation, le driver demande au runtime les interfaces `IVRDriverInput_001` à `_005`. Il remplace ensuite, dans chaque table virtuelle distincte, les emplacements 0 à 3 : `Create/UpdateBooleanComponent` et `Create/UpdateScalarComponent`. Tous les drivers chargés dans vrserver appellent ces tables, y compris celui des manettes.
 
-**Cibles.** Un composant est ciblé si son nom figure dans `stick_axis_paths` et si son conteneur a le rôle `Prop_ControllerRoleHint_Int32` de `target_hand`. Les rôles sont lus hors verrou : toutes les 100 ms tant qu’ils sont inconnus, puis chaque seconde pour suivre un échange de mains.
+**Cibles.** Seuls les composants dont le nom correspond à un axe visé, ou à son touch, sont suivis ; les autres composants de tous les drivers ne peuvent donc pas remplir la table de 64 entrées. Un composant est ciblé si son nom figure dans `stick_axis_paths` et si son conteneur a le rôle `Prop_ControllerRoleHint_Int32` de `target_hand`. Les rôles sont lus hors verrou : toutes les 100 ms tant qu’ils sont inconnus, puis chaque seconde pour suivre un échange de mains.
 
-**Touch du stick.** Essai du 14 décembre 2026 avec le Steam Frame : l’axe injecté n’apparaît dans « Test du contrôleur » que si le pouce est détecté. Avec `force_thumbstick_touch`, vrai par défaut, le booléen `<stick>/touch` de la main cible vaut donc `physique OU (injection ≠ 0)`. Son chemin est déduit de chaque axe visé, par exemple `/input/thumbstick/y` donne `/input/thumbstick/touch`. Il est republié à la même cadence que l’axe, revient à sa valeur physique dès l’arrêt et bénéficie de la même fenêtre de neutralisation. Dans Boneworks, le touch change la pose de la main ; le réglage permet de le couper.
+**Touch du stick.** Essai du 14 décembre 2026 avec le Steam Frame : l’axe injecté n’apparaît dans « Test du contrôleur » que si le pouce est détecté. Avec `force_thumbstick_touch`, le booléen `<stick>/touch` de la main cible vaut donc `physique OU (injection ≠ 0)`. Son chemin est déduit de chaque axe visé, par exemple `/input/thumbstick/y` donne `/input/thumbstick/touch`. Il est republié à la même cadence que l’axe, revient à sa valeur physique dès l’arrêt et bénéficie de la même fenêtre de neutralisation. En jeu, l’injection fonctionne pourtant sans touch (essai d’Extro du même jour) : le réglage est donc **faux par défaut**. Dans Boneworks, le touch change la pose de la main.
 
 **Calcul.** La valeur transmise vaut `clamp(physique + injection, -1, 1)`. L’injection se calcule à chaque appel : `sens × vitesse angulaire D-21 / stick_full_scale_deg_per_s`, bornée par `max_injection`. La valeur physique du joueur est toujours conservée.
 
@@ -56,7 +56,7 @@ Ils se trouvent dans la section `driver_00treadmill` de `steamvr.vrsettings`. Le
 | `target_hand` | `"left"` | `left` ou `right`. Toute autre valeur désactive l’injection |
 | `stick_axis_paths` | `/input/joystick/y,/input/thumbstick/y` | Axes visés, quatre au plus. Les chemins réels des manettes Steam Frame sont inconnus, voir ci-dessous |
 | `republish_hz` | `250` | Cadence propre, dans [50, 1000] |
-| `force_thumbstick_touch` | `true` | Touch du stick forcé à vrai pendant l’injection, OU avec la valeur physique |
+| `force_thumbstick_touch` | `false` | Touch du stick forcé à vrai pendant l’injection, OU avec la valeur physique |
 | `debug_treadmill_device` | `false` | Ajoute un périphérique `TrackedControllerRole_Treadmill` qui publie l’injection seule |
 | `log_scalar_components` | `true` | Journalise chaque composant scalaire ou booléen créé par n’importe quel driver |
 | `loadPriority` | `1000` | Clé réservée de SteamVR : charge ce driver avant les drivers fournis, qui sont à 0 |
@@ -98,7 +98,7 @@ Pour retirer le driver : `& $vr removedriver "$PWD\work\build-msvc\steamvr_drive
 
 - **Interposition non garantie par Valve.** Une mise à jour de SteamVR peut la casser ; risque accepté dans D-22. Les emplacements 2 et 3 sont identiques dans les versions `_001` à `_005` de l’en-tête épinglé.
 - **Manettes Steam Frame.** Vérifié le 14 décembre 2026 : leur driver tourne dans vrserver, appelle `IVRDriverInput` et crée `/input/thumbstick/x` et `/y` ; la manette gauche publie environ 540 mises à jour par seconde. Le comportement dans les jeux de référence reste à mesurer.
-- **Ordre de chargement.** Un composant créé avant l’installation des hooks n’est pas vu ; le compteur `poignees inconnues` du journal toutes les 10 s le signale. Ce risque est atténué par `loadPriority`, et parce que les manettes s’activent généralement après l’initialisation des drivers.
+- **Ordre de chargement.** Un composant créé avant l’installation des hooks n’est pas vu ; le journal `composant … cree … [cible]` permet de vérifier que le stick a bien été vu. Ce risque est atténué par `loadPriority`, et parce que les manettes s’activent généralement après l’initialisation des drivers.
 - **Pilote qui ne publie qu’au changement.** La cadence propre couvre ce cas, mais une valeur injectée écrite en retard après plus de 0,5 s de préemption d’un thread SteamVR ne serait pas corrigée.
 - **Fenêtre de déchargement.** Un thread qui a lu l’emplacement patché sans être encore entré dans le hook n’est pas compté. Si une autre DLL patche par-dessus nous, nos emplacements ne sont pas restaurés.
 - **Course formelle sur la vtable.** L’écriture de l’emplacement est atomique, alors que SteamVR le lit de façon non atomique. TSan la signale ; elle est sans effet sur x86-64.

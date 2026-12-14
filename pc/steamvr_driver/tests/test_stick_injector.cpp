@@ -130,7 +130,6 @@ void test_physical_update_adds_injection_only_on_target() {
     CHECK(inj.on_physical_update(1, 0.25f, 0.5) == 0.25f); // x untouched
     CHECK(inj.on_physical_update(3, 0.25f, 0.5) == 0.25f); // right untouched
     CHECK(inj.on_physical_update(99, 0.25f, 0.5) == 0.25f);
-    CHECK_EQ(inj.stats().unknown_updates, 1);
     CHECK_EQ(inj.stats().physical_updates, 1);
 }
 
@@ -300,9 +299,15 @@ const RepublishCommand* find_command(const RepublishBatch& b, std::uint64_t hand
     return nullptr;
 }
 
+InjectorConfig touch_config() {
+    InjectorConfig c = base_config();
+    c.force_touch = true;
+    return c;
+}
+
 void test_touch_targets() {
     StickInjector inj;
-    inj.configure(base_config());
+    inj.configure(touch_config());
     populate_touch(inj);
     CHECK(inj.is_target(10));
     CHECK(!inj.is_target(11)); // right hand
@@ -314,7 +319,7 @@ void test_touch_targets() {
     CHECK(inj.on_physical_update_bool(2, false, 0.5) == false);
 
     InjectorConfig no_touch = base_config();
-    no_touch.force_touch = false;
+    CHECK(!no_touch.force_touch); // off by default
     StickInjector off;
     off.configure(no_touch);
     populate_touch(off);
@@ -324,7 +329,7 @@ void test_touch_targets() {
 
 void test_touch_forced_while_injecting_then_physical() {
     StickInjector inj;
-    inj.configure(base_config());
+    inj.configure(touch_config());
     populate_touch(inj);
     RepublishBatch b{};
     // Thumb off the stick, no injection: untouched.
@@ -352,7 +357,7 @@ void test_touch_forced_while_injecting_then_physical() {
 }
 
 void test_touch_stop_returns_physical() {
-    InjectorConfig c = base_config();
+    InjectorConfig c = touch_config();
     StickInjector inj;
     inj.configure(c);
     populate_touch(inj);
@@ -377,12 +382,34 @@ void test_table_full_is_counted() {
     StickInjector inj;
     inj.configure(base_config());
     for (std::uint64_t i = 0; i < kMaxComponents + 3; ++i) {
-        inj.on_component_created(kOwner, 1, "/input/a/click", 100 + i);
+        inj.on_component_created(kOwner, 1, "/input/joystick/y", 100 + i);
     }
     CHECK_EQ(inj.stats().components_dropped, 3);
     // A reused handle replaces its entry instead of consuming a slot.
     inj.on_component_created(kOwner, 1, "/input/joystick/y", 100);
     CHECK_EQ(inj.stats().components_dropped, 3);
+    // Reused by a non-candidate: the entry is freed, and a new candidate fits again.
+    inj.on_component_created(kOwner, 1, "/input/a/click", 100, true);
+    inj.on_component_created(kOwner, 1, "/input/joystick/y", 500);
+    CHECK_EQ(inj.stats().components_dropped, 3);
+}
+
+void test_other_components_never_fill_the_table() {
+    InjectorConfig c = base_config();
+    c.force_touch = true;
+    StickInjector inj;
+    inj.configure(c);
+    // Many buttons, triggers and trackers from every driver, created before the stick.
+    for (std::uint64_t i = 0; i < 4 * kMaxComponents; ++i) {
+        inj.on_component_created(kOwner, 1, "/input/a/click", 1000 + i, true);
+        inj.on_component_created(kOwner, 1, "/input/trigger/value", 5000 + i, false);
+    }
+    CHECK_EQ(inj.stats().components_dropped, 0);
+    CHECK_EQ(inj.stats().components_ignored, 8 * kMaxComponents);
+    populate_touch(inj);
+    CHECK(inj.is_target(2));
+    CHECK(inj.is_target(10));
+    CHECK(inj.on_physical_update(2, 0.0f, 0.5) == 0.5f);
 }
 
 void test_axis_path_limits() {
@@ -423,6 +450,7 @@ int main() {
     RUN(test_touch_forced_while_injecting_then_physical);
     RUN(test_touch_stop_returns_physical);
     RUN(test_table_full_is_counted);
+    RUN(test_other_components_never_fill_the_table);
     RUN(test_axis_path_limits);
     return test::finish("test_stick_injector");
 }

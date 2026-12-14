@@ -6,14 +6,36 @@
 
 int main(void)
 {
-    hub_treadmill_profile_t cur = {HUB_DIRECTION_NORMAL, 50000U, 1500U, 1000U, 0U}, out = cur;
+    hub_settings_t defaults;
+    hub_treadmill_profile_t cur, out;
     const char* bad = NULL;
     char big[600];
-    char json[256];
+    char json[512];
     hub_wifi_credentials_t w;
-    const char* b1 = "direction=1&full_scale_mm_s=2000";
+    const char* b1 = "direction=1&walk_speed_dps=97&full_scale_pct=125";
+    hub_settings_defaults(&defaults);
+    cur = defaults.treadmill;
+    out = cur;
     assert(hub_form_parse_profile(b1, strlen(b1), &cur, &out, &bad) == HUB_FORM_OK);
-    assert(out.direction == HUB_DIRECTION_REVERSED && out.full_scale_mm_s == 2000U && out.roller_diameter_um == 50000U);
+    assert(out.direction == HUB_DIRECTION_REVERSED && out.walk_speed_dps == 97U && out.full_scale_pct == 125U &&
+           out.roller_diameter_um == cur.roller_diameter_um);
+    /* Sprint fields of the Jeu tab. */
+    b1 = "sprint_enabled=1&sprint_mode=1&sprint_start_pct=112&sprint_hyst_pct=11&sprint_pulse_ms=120";
+    assert(hub_form_parse_profile(b1, strlen(b1), &cur, &out, &bad) == HUB_FORM_OK);
+    assert(out.sprint_enabled && out.sprint_mode == HUB_SPRINT_HOLD && out.sprint_start_pct == 112U &&
+           out.sprint_hyst_pct == 11U && out.sprint_pulse_ms == 120U);
+    /* Cross-field rule: hysteresis at or above the start is refused, field named, nothing written. */
+    out = cur;
+    b1 = "sprint_start_pct=60&sprint_hyst_pct=50";
+    assert(hub_form_parse_profile(b1, strlen(b1), &cur, &out, &bad) == HUB_FORM_OK);
+    b1 = "sprint_start_pct=50&sprint_hyst_pct=50";
+    out = cur;
+    assert(hub_form_parse_profile(b1, strlen(b1), &cur, &out, &bad) == HUB_FORM_OUT_OF_RANGE);
+    assert(strcmp(bad, "sprint_hyst_pct") == 0 && out.sprint_start_pct == cur.sprint_start_pct);
+    b1 = "sprint_mode=2";
+    assert(hub_form_parse_profile(b1, strlen(b1), &cur, &out, &bad) == HUB_FORM_OUT_OF_RANGE && strcmp(bad, "sprint_mode") == 0);
+    b1 = "full_scale_mm_s=2000"; /* schema 1 field: unknown now */
+    assert(hub_form_parse_profile(b1, strlen(b1), &cur, &out, &bad) == HUB_FORM_UNKNOWN_FIELD);
     /* Invalid second field: nothing changes, field named. */
     out = cur;
     b1 = "direction=1&max_injection_permille=2000";
@@ -32,7 +54,16 @@ int main(void)
     assert(strcmp(w.ssid, "Mon r\xc3\xa9seau") == 0 && strcmp(w.password, "secret123") == 0);
     b1 = "ssid=x&password=short";
     assert(hub_form_parse_wifi(b1, strlen(b1), &w, &bad) == HUB_FORM_OUT_OF_RANGE && strcmp(bad, "password") == 0);
+    /* Worst-case widths still fit the hub's 512-byte JSON buffer. */
+    cur.roller_diameter_um = 200000U;
+    cur.walk_speed_dps = 1000U;
+    cur.full_scale_pct = 200U;
+    cur.sprint_start_pct = 200U;
+    cur.sprint_hyst_pct = 50U;
+    cur.sprint_pulse_ms = 1000U;
     assert(hub_form_profile_json(&cur, json, sizeof(json)) > 0 && strstr(json, "password") == NULL);
+    assert(strstr(json, "\"schema\":\"profile/2\"") != NULL && strstr(json, "\"full_scale_mdeg_s\":2000000") != NULL);
+    assert(strstr(json, "\"sprint_release_mdeg_s\":1500000") != NULL);
     assert(hub_form_origin_allowed(NULL, "192.168.4.1") == 1);
     assert(hub_form_origin_allowed("http://192.168.4.1", "192.168.4.1") == 1);
     assert(hub_form_origin_allowed("http://evil.example", "192.168.4.1") == 0);

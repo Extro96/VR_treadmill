@@ -23,22 +23,59 @@ static void test_profile(void)
     hub_settings_t s;
     uint8_t blob[HUB_TREADMILL_BLOB_SIZE];
     hub_treadmill_profile_t out;
+    const char *field = NULL;
     hub_settings_defaults(&s);
     CHECK(hub_treadmill_profile_validate(&s.treadmill) == HUB_PROFILE_OK);
     CHECK(!hub_wifi_credentials_present(&s.wifi));
+    /* Defaults: 100 deg/s walk, full scale 120 %, sprint off, pulse, 110 % with 10 % hysteresis. */
+    CHECK(hub_profile_full_scale_mdeg_s(&s.treadmill) == 120000u);
+    CHECK(hub_profile_sprint_start_mdeg_s(&s.treadmill) == 110000u);
+    CHECK(hub_profile_sprint_hyst_mdeg_s(&s.treadmill) == 10000u);
+    CHECK(!s.treadmill.sprint_enabled && s.treadmill.sprint_mode == HUB_SPRINT_PULSE);
+
     s.treadmill.direction = HUB_DIRECTION_REVERSED;
-    s.treadmill.sprint_threshold_mm_s = 2500u;
+    s.treadmill.walk_speed_dps = 97u;
+    s.treadmill.sprint_enabled = true;
+    s.treadmill.sprint_mode = HUB_SPRINT_HOLD;
+    s.treadmill.sprint_start_pct = 115u;
+    s.treadmill.sprint_hyst_pct = 12u;
+    s.treadmill.sprint_pulse_ms = 150u;
     CHECK(hub_treadmill_profile_encode(&s.treadmill, blob) == HUB_PROFILE_OK);
+    CHECK(blob[0] == HUB_PROFILE_SCHEMA_VERSION);
     CHECK(hub_treadmill_profile_decode(blob, sizeof(blob), &out) == HUB_PROFILE_OK);
-    CHECK(memcmp(&out, &s.treadmill, sizeof(out)) == 0 || (out.direction == s.treadmill.direction
-          && out.roller_diameter_um == s.treadmill.roller_diameter_um
-          && out.full_scale_mm_s == s.treadmill.full_scale_mm_s
-          && out.max_injection_permille == s.treadmill.max_injection_permille
-          && out.sprint_threshold_mm_s == s.treadmill.sprint_threshold_mm_s));
+    CHECK(out.direction == s.treadmill.direction && out.roller_diameter_um == s.treadmill.roller_diameter_um &&
+          out.walk_speed_dps == 97u && out.full_scale_pct == 120u &&
+          out.max_injection_permille == s.treadmill.max_injection_permille && out.sprint_enabled &&
+          out.sprint_mode == HUB_SPRINT_HOLD && out.sprint_start_pct == 115u && out.sprint_hyst_pct == 12u &&
+          out.sprint_pulse_ms == 150u);
+    CHECK(hub_profile_full_scale_mdeg_s(&out) == 116400u); /* 97 * 1.2 */
+    blob[22] = 1u;                                         /* reserved */
+    CHECK(hub_treadmill_profile_decode(blob, sizeof(blob), &out) == HUB_PROFILE_ERR_SCHEMA);
+    blob[22] = 0u;
     blob[0] = 99u;
     CHECK(hub_treadmill_profile_decode(blob, sizeof(blob), &out) == HUB_PROFILE_ERR_SCHEMA);
-    s.treadmill.max_injection_permille = 1001u;
-    CHECK(hub_treadmill_profile_validate(&s.treadmill) == HUB_PROFILE_ERR_RANGE);
+    CHECK(hub_treadmill_profile_decode(blob, 21u, &out) == HUB_PROFILE_ERR_SCHEMA);
+
+    /* Bounds and the cross-field rule, each naming its field. */
+    out = s.treadmill;
+    out.max_injection_permille = 1001u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "max_injection_permille") == 0);
+    out = s.treadmill;
+    out.walk_speed_dps = 5u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "walk_speed_dps") == 0);
+    out = s.treadmill;
+    out.full_scale_pct = 99u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "full_scale_pct") == 0);
+    out = s.treadmill;
+    out.sprint_start_pct = 60u;
+    out.sprint_hyst_pct = 50u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_OK);
+    out.sprint_start_pct = 50u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "sprint_hyst_pct") == 0);
+    out = s.treadmill;
+    out.sprint_pulse_ms = 10u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "sprint_pulse_ms") == 0);
+    CHECK(hub_treadmill_profile_check(&s.treadmill, &field) == HUB_PROFILE_OK && field == NULL);
 
     strcpy(s.wifi.ssid, "home");
     strcpy(s.wifi.password, "short");
@@ -47,6 +84,26 @@ static void test_profile(void)
     CHECK(hub_wifi_credentials_validate(&s.wifi) == HUB_PROFILE_OK);
     s.wifi.password[0] = '\0';
     CHECK(hub_wifi_credentials_validate(&s.wifi) == HUB_PROFILE_OK);
+}
+
+/* A version 1 blob (20 bytes, mm/s) keeps the treadmill fields; game fields restart from
+ * the defaults (they never reached a driver). */
+static void test_profile_v1_migration(void)
+{
+    uint8_t v1[HUB_TREADMILL_BLOB_V1_SIZE] = {0};
+    hub_treadmill_profile_t out;
+    v1[0] = 1u;
+    v1[1] = 1u;                       /* reversed */
+    v1[2] = 0x84u; v1[3] = 0x03u;     /* 900 permille */
+    v1[4] = 0x60u; v1[5] = 0xEAu;     /* 60000 um */
+    v1[8] = 0xB8u; v1[9] = 0x0Bu;     /* 3000 mm/s */
+    v1[12] = 0xDCu; v1[13] = 0x05u;   /* 1500 mm/s */
+    CHECK(hub_treadmill_profile_decode(v1, sizeof(v1), &out) == HUB_PROFILE_OK);
+    CHECK(out.direction == HUB_DIRECTION_REVERSED && out.max_injection_permille == 900u &&
+          out.roller_diameter_um == 60000u);
+    CHECK(out.walk_speed_dps == 100u && out.full_scale_pct == 120u && !out.sprint_enabled);
+    v1[4] = 0u; v1[5] = 0u;           /* diameter 0: refused */
+    CHECK(hub_treadmill_profile_decode(v1, sizeof(v1), &out) == HUB_PROFILE_ERR_RANGE);
 }
 
 static void test_state_and_events(void)
@@ -90,6 +147,7 @@ static void test_state_and_events(void)
 int main(void)
 {
     test_profile();
+    test_profile_v1_migration();
     test_state_and_events();
     if (failures != 0) {
         printf("%d failure(s)\n", failures);

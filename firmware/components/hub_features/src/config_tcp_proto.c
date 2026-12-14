@@ -33,39 +33,25 @@ uint32_t config_tcp_crc32(const uint8_t *data, size_t size)
     return ~crc;
 }
 
-/* mm/s at the belt -> mdeg/s at the roller, integer only (no float on the hot path). */
-static uint32_t full_scale_mdeg_per_s(uint32_t mm_s, uint32_t diameter_um)
-{
-    /* deg/s = mm/s * 360 / (pi * d_mm); mdeg/s = mm_s * 360e3 * 1e3 / (pi * d_um) */
-    const uint64_t num = (uint64_t)mm_s * 360000000ull * 1000ull;
-    const uint64_t den = ((uint64_t)diameter_um * 3141593ull) / 1000ull; /* pi * d_um * 1000 */
-    if (den == 0u) {
-        return 0u;
-    }
-    const uint64_t v = num / den;
-    return v > 0xFFFFFFFFull ? 0xFFFFFFFFu : (uint32_t)v;
-}
-
 size_t config_tcp_encode_prof(uint64_t session, uint32_t generation,
                               const hub_treadmill_profile_t *profile, uint8_t *out, size_t capacity)
 {
-    if (profile == NULL || out == NULL || capacity < CONFIG_TCP_PROF_BYTES || session == 0u || generation == 0u) {
+    if (profile == NULL || out == NULL || capacity < CONFIG_TCP_PROF_BYTES || session == 0u || generation == 0u ||
+        hub_treadmill_profile_validate(profile) != HUB_PROFILE_OK) {
         return 0u;
     }
     write_header(out, CONFIG_TCP_TYPE_PROF, CONFIG_TCP_PROF_BYTES - CONFIG_TCP_HEADER_BYTES, session);
     uint8_t *p = out + CONFIG_TCP_HEADER_BYTES;
-    const uint32_t full_scale = full_scale_mdeg_per_s(profile->full_scale_mm_s, profile->roller_diameter_um);
-    const uint32_t threshold = full_scale_mdeg_per_s(profile->sprint_threshold_mm_s, profile->roller_diameter_um);
     wr16(p, CONFIG_TCP_SCHEMA);
     wr16(p + 2, 0u);
     wr32(p + 4, generation);
-    wr32(p + 8, full_scale);
+    wr32(p + 8, hub_profile_full_scale_mdeg_s(profile));
     wr16(p + 12, profile->max_injection_permille);
-    p[14] = profile->sprint_threshold_mm_s != 0u ? 1u : 0u;
-    p[15] = 0u;
-    wr32(p + 16, threshold);
-    wr32(p + 20, 0u);
-    wr16(p + 24, 0u);
+    p[14] = profile->sprint_enabled ? 1u : 0u;
+    p[15] = (uint8_t)profile->sprint_mode; /* 0 pulse, 1 hold: same values as the driver */
+    wr32(p + 16, hub_profile_sprint_start_mdeg_s(profile));
+    wr32(p + 20, hub_profile_sprint_hyst_mdeg_s(profile));
+    wr16(p + 24, profile->sprint_pulse_ms);
     wr16(p + 26, 0u);
     wr32(p + 28, config_tcp_crc32(p, 28u));
     return CONFIG_TCP_PROF_BYTES;

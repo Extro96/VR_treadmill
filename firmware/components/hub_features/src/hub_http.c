@@ -30,7 +30,7 @@
 #define HUB_HTTP_SESSIONS   3
 #define HUB_HTTP_CORE       0 /* Off the acquisition core. */
 #define HUB_HTTP_PRIORITY   4 /* Below service (5) and acquisition (10). */
-#define HUB_HTTP_JSON_MAX   384U
+#define HUB_HTTP_JSON_MAX   512U
 #define HUB_HTTP_REBOOT_MS  500U
 
 extern const uint8_t hub_html_gz_start[] asm("_binary_hub_html_gz_start");
@@ -43,6 +43,7 @@ static SemaphoreHandle_t s_lock;   /*!< Guards s_body, s_json and s_settings. */
 static char s_body[HUB_FORM_MAX_BODY + 1U];
 static char s_json[HUB_HTTP_JSON_MAX];
 static hub_settings_t s_settings;
+static uint32_t s_profile_revision; /*!< Guarded by s_lock; +1 per saved profile. */
 
 static void prv_headers(httpd_req_t* req)
 {
@@ -142,10 +143,6 @@ static esp_err_t prv_profile_post(httpd_req_t* req)
     {
         st = hub_form_parse_profile(s_body, length, &s_settings.treadmill, &next, &bad);
         if (st != HUB_FORM_OK) { ret = prv_form_error(req, st, bad); }
-        else if (hub_treadmill_profile_validate(&next) != HUB_PROFILE_OK)
-        {
-            ret = prv_form_error(req, HUB_FORM_OUT_OF_RANGE, "profile");
-        }
         else if (hub_profile_store_save_treadmill(&next) != HUB_PROFILE_OK)
         {
             ret = prv_json(req, "500 Internal Server Error", "{\"error\":\"storage\"}");
@@ -153,6 +150,7 @@ static esp_err_t prv_profile_post(httpd_req_t* req)
         else
         {
             s_settings.treadmill = next;
+            s_profile_revision++;
             (void)hub_form_profile_json(&s_settings.treadmill, s_json, sizeof(s_json));
             ret = prv_json(req, "200 OK", s_json);
             hub_event_publish(HUB_EVT_PROFILE_CHANGED, 0, 0);
@@ -239,6 +237,33 @@ static esp_err_t prv_reply_then_restart(httpd_req_t* req)
     return ret;
 }
 
+static hub_http_calib_ops_t s_calib;
+
+void hub_http_set_calib_ops(const hub_http_calib_ops_t* ops)
+{
+    if (ops != NULL) { s_calib = *ops; }
+}
+
+static hub_http_driver_fn s_driver_info;
+
+void hub_http_set_driver_provider(hub_http_driver_fn fn)
+{
+    s_driver_info = fn;
+}
+
+bool hub_http_profile_snapshot(hub_treadmill_profile_t* out, uint32_t* revision)
+{
+    bool ok = false;
+    if ((out != NULL) && (revision != NULL) && (s_lock != NULL) && (xSemaphoreTake(s_lock, 0) == pdTRUE))
+    {
+        *out = s_settings.treadmill;
+        *revision = s_profile_revision;
+        xSemaphoreGive(s_lock);
+        ok = true;
+    }
+    return ok;
+}
+
 static esp_err_t prv_action(httpd_req_t* req)
 {
     size_t length = 0U;
@@ -263,6 +288,18 @@ static esp_err_t prv_action(httpd_req_t* req)
             ret = (hub_profile_store_save_wifi(&empty) == HUB_PROFILE_OK)
                       ? prv_reply_then_restart(req)
                       : prv_json(req, "500 Internal Server Error", "{\"error\":\"storage\"}");
+        }
+        else if (strcmp(uri, "/api/calib/start") == 0)
+        {
+            ret = ((s_calib.start != NULL) && (s_calib.start() == 0))
+                      ? prv_json(req, "202 Accepted", "{\"result\":\"started\"}")
+                      : prv_json(req, "503 Service Unavailable", "{\"error\":\"busy\"}");
+        }
+        else if (strcmp(uri, "/api/calib/cancel") == 0)
+        {
+            ret = ((s_calib.cancel != NULL) && (s_calib.cancel() == 0))
+                      ? prv_json(req, "200 OK", "{\"result\":\"cancelled\"}")
+                      : prv_json(req, "503 Service Unavailable", "{\"error\":\"busy\"}");
         }
         else /* /api/magnet/start: the magnet test thread owns the measurement. */
         {
@@ -310,11 +347,27 @@ static esp_err_t prv_magnet_get(httpd_req_t* req)
     return prv_json(req, "200 OK", buf);
 }
 
+static esp_err_t prv_calib_get(httpd_req_t* req)
+{
+    char buf[384];
+    if ((s_calib.json == NULL) || (s_calib.json(buf, sizeof(buf)) < 0))
+    {
+        return prv_json(req, "503 Service Unavailable", "{\"error\":\"calib\"}");
+    }
+    return prv_json(req, "200 OK", buf);
+}
+
 static esp_err_t prv_driver_get(httpd_req_t* req)
 {
-    return prv_json(req, "200 OK",
-                    ((hub_state_flags() & HUB_FLAG_DRIVER) != 0U) ? "{\"schema\":\"driver/1\",\"connected\":true}"
-                                                                  : "{\"schema\":\"driver/1\",\"connected\":false}");
+    char body[192];
+    hub_http_driver_info_t info = {0};
+    if (s_driver_info != NULL) { s_driver_info(&info); }
+    (void)snprintf(body, sizeof(body),
+                   "{\"schema\":\"driver/2\",\"connected\":%s,\"generation\":%lu,\"ack_generation\":%lu,"
+                   "\"ack_verdict\":%d}",
+                   ((hub_state_flags() & HUB_FLAG_DRIVER) != 0U) ? "true" : "false",
+                   (unsigned long)info.generation, (unsigned long)info.ack_generation, info.ack_verdict);
+    return prv_json(req, "200 OK", body);
 }
 
 int hub_http_start(void)
@@ -334,6 +387,9 @@ int hub_http_start(void)
         {.uri = "/api/system/reboot", .method = HTTP_POST, .handler = prv_action},
         {.uri = "/api/system/reset", .method = HTTP_POST, .handler = prv_action},
         {.uri = "/api/driver", .method = HTTP_GET, .handler = prv_driver_get},
+        {.uri = "/api/calib", .method = HTTP_GET, .handler = prv_calib_get},
+        {.uri = "/api/calib/start", .method = HTTP_POST, .handler = prv_action},
+        {.uri = "/api/calib/cancel", .method = HTTP_POST, .handler = prv_action},
     };
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     int ret = 0;
@@ -351,6 +407,7 @@ int hub_http_start(void)
     if (ret == 0)
     {
         (void)hub_profile_store_load(&s_settings); /* NOT_FOUND still yields defaults */
+        s_profile_revision = 1U;                   /* the stored (or default) profile */
         if (httpd_start(&s_server, &config) != ESP_OK) { ret = -1; }
     }
     for (i = 0U; (ret == 0) && (i < (sizeof(routes) / sizeof(routes[0]))); i++)

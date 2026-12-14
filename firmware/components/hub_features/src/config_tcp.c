@@ -5,6 +5,7 @@
 #include "config_tcp_server.h"
 #include "config_tcp_proto.h"
 #include "hub_event.h"
+#include "hub_state.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -32,6 +33,7 @@ static void prv_close_client(void)
         s_client = -1;
         s_rx_len = 0u;
         s_sent_generation = 0u;
+        hub_state_set_flag(HUB_FLAG_DRIVER, false);
         hub_event_publish(HUB_EVT_DRIVER_DISCONNECTED, 0, 0);
     }
 }
@@ -81,6 +83,7 @@ void config_tcp_profile_changed(const hub_treadmill_profile_t *profile)
     }
 }
 
+uint32_t config_tcp_generation(void) { return s_has_profile ? s_generation : 0u; }
 uint32_t config_tcp_last_ack_generation(void) { return s_ack_generation; }
 int config_tcp_last_ack_verdict(void) { return s_ack_verdict; }
 
@@ -101,6 +104,7 @@ static void prv_accept(const config_tcp_inputs_t *in)
     s_client_session = in->session;
     s_rx_len = 0u;
     s_sent_generation = 0u;
+    hub_state_set_flag(HUB_FLAG_DRIVER, true);
     hub_event_publish(HUB_EVT_DRIVER_CONNECTED, 0, 0);
 }
 

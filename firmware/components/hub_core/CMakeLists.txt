@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "hub_profile.c" "hub_event.c" "hub_state.c" "hub_profile_store_nvs.c"
+    SRCS "hub_profile.c" "hub_calib.c" "hub_event.c" "hub_state.c" "hub_profile_store_nvs.c"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES nvs_flash
 )

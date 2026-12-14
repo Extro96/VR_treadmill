@@ -164,9 +164,9 @@ hub_form_status_t hub_form_parse_wifi(const char* body, size_t length, hub_wifi_
 int32_t hub_form_profile_json(const hub_profile_t* p, char* out, size_t capacity)
 {
     int n = snprintf(out, capacity,
-                     "{\"schema\":\"profile/1\",\"direction\":%d,\"roller_diameter_um\":%u,"
+                     "{\"schema\":\"profile/1\",\"direction\":%d,\"roller_diameter_um\":%lu,"
                      "\"stick_gain_milli\":%u,\"max_injection_milli\":%u,\"sprint_speed_mm_s\":%u}",
-                     (int)p->direction, (unsigned)p->roller_diameter_um, (unsigned)p->stick_gain_milli,
+                     (int)p->direction, (unsigned long)p->roller_diameter_um, (unsigned)p->stick_gain_milli,
                      (unsigned)p->max_injection_milli, (unsigned)p->sprint_speed_mm_s);
     return ((n < 0) || ((size_t)n >= capacity)) ? -1 : (int32_t)n;
 }

@@ -8,7 +8,8 @@
 //   * A component is a TARGET when its name is one of the configured stick axis paths
 //     (e.g. "/input/joystick/y") and its property container reports the configured role
 //     (left hand by default). Roles are resolved by the glue, outside every lock.
-//   * published = clamp(physical + injection, -1, 1). The physical value is always kept, so
+//   * published = clamp(physical + injection, -1, 1); for the stick's touch boolean (when
+//     force_touch), published = physical OR (injection != 0). The physical value is always kept, so
 //     removing the injection gives the player's own stick back unchanged.
 //   * injection = injection_from_output(): 0 whenever a stop is requested (read first,
 //     lock-free), whenever the gain is not configured, and whenever the D-21 output is 0.
@@ -38,7 +39,7 @@ enum class HandRole : std::int32_t {
 constexpr std::size_t kMaxAxisPaths = 4;
 constexpr std::size_t kAxisPathBytes = 64;
 constexpr std::size_t kMaxComponents = 64;  // scalar components tracked (all drivers)
-constexpr std::size_t kMaxTargets = 8;       // stick axes injected at once
+constexpr std::size_t kMaxTargets = 16;      // stick axes and touch booleans written at once
 // After the last injected write, the bare value is rewritten at every tick during this many
 // ticks (0.5 s at 250 Hz). It closes the race where another thread writes an injected sum late,
 // after a stop: such a write is corrected within one period, as long as it lands inside the
@@ -59,7 +60,15 @@ struct InjectorConfig {
     // of the target role is injected.
     std::array<std::array<char, kAxisPathBytes>, kMaxAxisPaths> axis_paths{};
     std::size_t axis_path_count = 0;
+    // Force the stick's touch boolean ("<stick>/touch", derived from each axis path) to true
+    // while the injection is non-zero, ORed with the physical value. Some games ignore the
+    // stick, or change the hand pose, without touch.
+    bool force_touch = true;
 };
+
+// "/input/thumbstick/y" -> "/input/thumbstick/touch". False if the path has no parent segment
+// or the result does not fit.
+bool touch_path_for(const char* axis_path, char* out, std::size_t size) noexcept;
 
 // Adds a path to config.axis_paths. Returns false if full or too long.
 bool add_axis_path(InjectorConfig& config, const char* path) noexcept;
@@ -72,9 +81,13 @@ double injection_from_output(const InjectorConfig& config, bool stop_requested,
 // clamp(physical + injection, -1, 1); NaN inputs fall back to the clamped physical, then to 0.
 float combine(float physical, double injection) noexcept;
 
+// Touch published for a target: physical OR (injection non-zero).
+bool combine_touch(bool physical, double injection) noexcept;
+
 struct RepublishCommand {
     std::uintptr_t owner = 0; // opaque tag given at creation (the creating interface object)
     std::uint64_t handle = 0;
+    bool boolean = false;  // true: UpdateBooleanComponent with value != 0
     float value = 0.0f;
     float physical = 0.0f; // bare value, sent instead of value if a stop arrives meanwhile
 };
@@ -99,10 +112,12 @@ public:
     void configure(const InjectorConfig& config) noexcept;
     const InjectorConfig& config() const noexcept { return config_; }
 
-    // CreateScalarComponent observed (hook, after the original succeeded). owner identifies the
-    // interface object that created it: republishing goes through that same object.
+    // CreateScalarComponent (boolean false) or CreateBooleanComponent (boolean true) observed
+    // (hook, after the original succeeded). owner identifies the interface object that created
+    // it: republishing goes through that same object. Scalars match the axis paths, booleans
+    // the derived touch paths (only when force_touch).
     void on_component_created(std::uintptr_t owner, std::uint64_t container, const char* name,
-                              std::uint64_t handle) noexcept;
+                              std::uint64_t handle, bool boolean = false) noexcept;
 
     // Containers of candidate axes whose role is still unknown (for the glue to resolve
     // outside the lock). Returns how many were written to out (at most capacity).
@@ -117,6 +132,9 @@ public:
     // UpdateScalarComponent observed (hook). Returns the value to forward to the original:
     // combine(physical, injection) for a target, the untouched value otherwise.
     float on_physical_update(std::uint64_t handle, float value, double injection) noexcept;
+    // UpdateBooleanComponent observed (hook): combine_touch(physical, injection) for a touch
+    // target, the untouched value otherwise.
+    bool on_physical_update_bool(std::uint64_t handle, bool value, double injection) noexcept;
 
     // Own cadence. Fills batch with the targets to republish through the original function.
     void tick(double injection, RepublishBatch& batch) noexcept;
@@ -136,7 +154,8 @@ private:
         std::uint64_t container = 0;
         HandRole role = HandRole::Invalid;
         bool used = false;
-        bool candidate = false;   // name matches an axis path
+        bool boolean = false;     // touch component (physical/last_sent hold 0 or 1)
+        bool candidate = false;   // name matches an axis path (or a touch path)
         bool role_known = false;
         bool has_physical = false;
         bool has_sent = false;
@@ -148,9 +167,13 @@ private:
     bool target(const Component& c) const noexcept;
     Component* find(std::uint64_t handle) noexcept;
     const Component* find(std::uint64_t handle) const noexcept;
-    bool name_matches(const char* name) const noexcept;
+    bool name_matches(const char* name, bool boolean) const noexcept;
+    float output(const Component& c, double injection) const noexcept;
+    float bare(const Component& c) const noexcept;
 
     InjectorConfig config_{};
+    std::array<std::array<char, kAxisPathBytes>, kMaxAxisPaths> touch_paths_{};
+    std::size_t touch_path_count = 0;
     std::array<Component, kMaxComponents> components_{};
     InjectorStats stats_{};
 };

@@ -1,6 +1,7 @@
 // StickInjector and injection gain, without SteamVR.
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 
 #include "test_harness.hpp"
@@ -263,6 +264,115 @@ void test_commands_carry_bare_physical() {
     CHECK(b.commands[0].physical == -0.3f);
 }
 
+void test_touch_paths() {
+    char out[kAxisPathBytes] = {};
+    CHECK(touch_path_for("/input/thumbstick/y", out, sizeof(out)));
+    CHECK(std::strcmp(out, "/input/thumbstick/touch") == 0);
+    CHECK(touch_path_for("/input/joystick/x", out, sizeof(out)));
+    CHECK(std::strcmp(out, "/input/joystick/touch") == 0);
+    CHECK(!touch_path_for("y", out, sizeof(out)));
+    CHECK(!touch_path_for("/y", out, sizeof(out)));
+    CHECK(!touch_path_for("/input/thumbstick/y", out, 10)); // does not fit
+    CHECK(combine_touch(true, 0.0));
+    CHECK(!combine_touch(false, 0.0));
+    CHECK(combine_touch(false, 0.3));
+    CHECK(combine_touch(false, -0.3)); // backwards walking also touches
+    CHECK(!combine_touch(false, std::numeric_limits<double>::quiet_NaN()));
+}
+
+// Left controller: y axis (handle 2) and its touch (handle 10); right touch (11); left click (12).
+void populate_touch(StickInjector& inj) {
+    populate(inj);
+    inj.on_component_created(kOwner, kLeft, "/input/joystick/touch", 10, true);
+    inj.on_component_created(kOwner, kRight, "/input/joystick/touch", 11, true);
+    inj.on_component_created(kOwner, kLeft, "/input/joystick/click", 12, true);
+    inj.on_component_created(kOwner, kLeft, "/input/thumbstick/touch", 13, false); // a scalar: no
+    inj.set_container_role(kLeft, HandRole::LeftHand);
+    inj.set_container_role(kRight, HandRole::RightHand);
+}
+
+const RepublishCommand* find_command(const RepublishBatch& b, std::uint64_t handle) {
+    for (std::size_t i = 0; i < b.count; ++i) {
+        if (b.commands[i].handle == handle) {
+            return &b.commands[i];
+        }
+    }
+    return nullptr;
+}
+
+void test_touch_targets() {
+    StickInjector inj;
+    inj.configure(base_config());
+    populate_touch(inj);
+    CHECK(inj.is_target(10));
+    CHECK(!inj.is_target(11)); // right hand
+    CHECK(!inj.is_target(12)); // click is not touch
+    CHECK(!inj.is_target(13)); // touch path but scalar kind
+    CHECK_EQ(inj.target_count(), 2);
+    // Kinds never mix: a scalar update on a boolean handle passes through.
+    CHECK(inj.on_physical_update(10, 0.25f, 0.5) == 0.25f);
+    CHECK(inj.on_physical_update_bool(2, false, 0.5) == false);
+
+    InjectorConfig no_touch = base_config();
+    no_touch.force_touch = false;
+    StickInjector off;
+    off.configure(no_touch);
+    populate_touch(off);
+    CHECK(!off.is_target(10));
+    CHECK_EQ(off.target_count(), 1);
+}
+
+void test_touch_forced_while_injecting_then_physical() {
+    StickInjector inj;
+    inj.configure(base_config());
+    populate_touch(inj);
+    RepublishBatch b{};
+    // Thumb off the stick, no injection: untouched.
+    CHECK(inj.on_physical_update_bool(10, false, 0.0) == false);
+    inj.tick(0.0, b);
+    CHECK(find_command(b, 10) == nullptr);
+    // Injecting: touch forced true on the physical path and at our cadence.
+    CHECK(inj.on_physical_update_bool(10, false, 0.5) == true);
+    inj.tick(0.5, b);
+    const RepublishCommand* t = find_command(b, 10);
+    CHECK(t != nullptr && t->boolean && t->value == 1.0f && t->physical == 0.0f);
+    const RepublishCommand* y = find_command(b, 2);
+    CHECK(y != nullptr && !y->boolean);
+    // Physical touch true stays true whatever the injection.
+    CHECK(inj.on_physical_update_bool(10, true, 0.0) == true);
+    CHECK(inj.on_physical_update_bool(10, false, 0.0) == false);
+    // Injection back to zero: bare touch for the whole settle window, then nothing.
+    for (std::uint32_t i = 0; i < kSettleTicks; ++i) {
+        inj.tick(0.0, b);
+        t = find_command(b, 10);
+        CHECK(t != nullptr && t->value == 0.0f);
+    }
+    inj.tick(0.0, b);
+    CHECK(find_command(b, 10) == nullptr);
+}
+
+void test_touch_stop_returns_physical() {
+    InjectorConfig c = base_config();
+    StickInjector inj;
+    inj.configure(c);
+    populate_touch(inj);
+    RepublishBatch b{};
+    inj.tick(injection_from_output(c, false, 100000), b);
+    CHECK(find_command(b, 10)->value == 1.0f);
+    const double stopped = injection_from_output(c, true, 100000);
+    CHECK(inj.on_physical_update_bool(10, false, stopped) == false); // immediately physical
+    inj.tick(stopped, b);
+    CHECK(find_command(b, 10)->value == 0.0f);
+    // Late forced write from a preempted thread: overwritten at the next tick.
+    CHECK(inj.on_physical_update_bool(10, false, 0.5) == true);
+    inj.tick(stopped, b);
+    CHECK(find_command(b, 10)->value == 0.0f);
+    // Shutdown restores the physical touch too.
+    inj.neutral(b);
+    const RepublishCommand* t = find_command(b, 10);
+    CHECK(t != nullptr && t->boolean && t->value == 0.0f);
+}
+
 void test_table_full_is_counted() {
     StickInjector inj;
     inj.configure(base_config());
@@ -308,6 +418,10 @@ int main() {
     RUN(test_neutral_on_shutdown);
     RUN(test_hand_swap_restores_bare_value);
     RUN(test_commands_carry_bare_physical);
+    RUN(test_touch_paths);
+    RUN(test_touch_targets);
+    RUN(test_touch_forced_while_injecting_then_physical);
+    RUN(test_touch_stop_returns_physical);
     RUN(test_table_full_is_counted);
     RUN(test_axis_path_limits);
     return test::finish("test_stick_injector");

@@ -17,13 +17,16 @@ using CreateScalarFn = vr::EVRInputError (*)(vr::IVRDriverInput* self, vr::Prope
                                              vr::EVRScalarType type, vr::EVRScalarUnits units);
 using UpdateScalarFn = vr::EVRInputError (*)(vr::IVRDriverInput* self, vr::VRInputComponentHandle_t component,
                                              float value, double time_offset);
+using CreateBooleanFn = vr::EVRInputError (*)(vr::IVRDriverInput* self, vr::PropertyContainerHandle_t container,
+                                              const char* name, vr::VRInputComponentHandle_t* handle);
+using UpdateBooleanFn = vr::EVRInputError (*)(vr::IVRDriverInput* self, vr::VRInputComponentHandle_t component,
+                                              bool value, double time_offset);
 
 constexpr std::size_t kMaxVtables = 8;
 
 struct PatchedVtable {
     void** vtable = nullptr;
-    VtableSlotPatch create{};
-    VtableSlotPatch update{};
+    std::array<VtableSlotPatch, kHookedSlotCount> slots{}; // index = vtable slot
 };
 
 // Static storage, no allocation. g_tables is written only by install/uninstall (driver Init and
@@ -84,32 +87,82 @@ void log_line(const char* line) noexcept {
     }
 }
 
+void record_created(vr::IVRDriverInput* self, vr::PropertyContainerHandle_t container, const char* name,
+                    vr::VRInputComponentHandle_t handle, bool boolean) noexcept {
+    bool target = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_injector.on_component_created(reinterpret_cast<std::uintptr_t>(self), container, name, handle, boolean);
+        target = g_injector.is_target(handle);
+    }
+    if (g_callbacks.log_components) {
+        char line[256];
+        std::snprintf(line, sizeof(line), "composant %s cree : conteneur %llu, %s, poignee %llu%s",
+                      boolean ? "booleen" : "scalaire", static_cast<unsigned long long>(container),
+                      name != nullptr ? name : "(null)", static_cast<unsigned long long>(handle),
+                      target ? " [cible]" : "");
+        log_line(line);
+    }
+}
+
+vr::EVRInputError hooked_create_boolean(vr::IVRDriverInput* self, vr::PropertyContainerHandle_t container,
+                                        const char* name, vr::VRInputComponentHandle_t* handle) {
+    InflightGuard guard;
+    const PatchedVtable* table = table_for(self);
+    if (table == nullptr || table->slots[kCreateBooleanSlot].original == nullptr) {
+        return vr::VRInputError_InvalidParam; // unreachable: only patched vtables point here
+    }
+    const auto original = reinterpret_cast<CreateBooleanFn>(table->slots[kCreateBooleanSlot].original);
+    const bool nested = t_hook_depth > 0;
+    DepthGuard depth;
+    const vr::EVRInputError result = original(self, container, name, handle);
+    if (!nested && result == vr::VRInputError_None && handle != nullptr) {
+        record_created(self, container, name, *handle, true);
+    }
+    return result;
+}
+
+vr::EVRInputError hooked_update_boolean(vr::IVRDriverInput* self, vr::VRInputComponentHandle_t component,
+                                        bool value, double time_offset) {
+    InflightGuard guard;
+    const PatchedVtable* table = table_for(self);
+    if (table == nullptr || table->slots[kUpdateBooleanSlot].original == nullptr) {
+        return vr::VRInputError_InvalidParam;
+    }
+    const auto original = reinterpret_cast<UpdateBooleanFn>(table->slots[kUpdateBooleanSlot].original);
+    if (t_hook_depth > 0) {
+        return original(self, component, value, time_offset);
+    }
+    DepthGuard depth;
+    const double injection = current_injection();
+    bool forwarded = value;
+    bool target = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        forwarded = g_injector.on_physical_update_bool(component, value, injection);
+        target = g_injector.is_target(component);
+    }
+    // Same stop re-check as the axis: during a stop, touch is the player's own value.
+    if (target && stop_now()) {
+        forwarded = value;
+    }
+    return original(self, component, forwarded, time_offset);
+}
+
 vr::EVRInputError hooked_create_scalar(vr::IVRDriverInput* self, vr::PropertyContainerHandle_t container,
                                        const char* name, vr::VRInputComponentHandle_t* handle,
                                        vr::EVRScalarType type, vr::EVRScalarUnits units) {
     InflightGuard guard;
     const PatchedVtable* table = table_for(self);
-    if (table == nullptr || table->create.original == nullptr) {
+    if (table == nullptr || table->slots[kCreateScalarSlot].original == nullptr) {
         return vr::VRInputError_InvalidParam; // unreachable: only patched vtables point here
     }
-    const auto original = reinterpret_cast<CreateScalarFn>(table->create.original);
+    const auto original = reinterpret_cast<CreateScalarFn>(table->slots[kCreateScalarSlot].original);
     const bool nested = t_hook_depth > 0;
     DepthGuard depth;
     const vr::EVRInputError result = original(self, container, name, handle, type, units);
     if (!nested && result == vr::VRInputError_None && handle != nullptr) {
-        bool target = false;
-        {
-            std::lock_guard<std::mutex> lock(g_mutex);
-            g_injector.on_component_created(reinterpret_cast<std::uintptr_t>(self), container, name, *handle);
-            target = g_injector.is_target(*handle);
-        }
-        if (g_callbacks.log_components) {
-            char line[256];
-            std::snprintf(line, sizeof(line), "composant scalaire cree : conteneur %llu, %s, poignee %llu%s",
-                          static_cast<unsigned long long>(container), name != nullptr ? name : "(null)",
-                          static_cast<unsigned long long>(*handle), target ? " [cible]" : "");
-            log_line(line);
-        }
+        record_created(self, container, name, *handle, false);
     }
     return result;
 }
@@ -118,10 +171,10 @@ vr::EVRInputError hooked_update_scalar(vr::IVRDriverInput* self, vr::VRInputComp
                                        float value, double time_offset) {
     InflightGuard guard;
     const PatchedVtable* table = table_for(self);
-    if (table == nullptr || table->update.original == nullptr) {
+    if (table == nullptr || table->slots[kUpdateScalarSlot].original == nullptr) {
         return vr::VRInputError_InvalidParam;
     }
-    const auto original = reinterpret_cast<UpdateScalarFn>(table->update.original);
+    const auto original = reinterpret_cast<UpdateScalarFn>(table->slots[kUpdateScalarSlot].original);
     if (t_hook_depth > 0) {
         return original(self, component, value, time_offset); // nested: already handled outside
     }
@@ -152,14 +205,22 @@ void republish(const RepublishBatch& batch) noexcept {
         const RepublishCommand& command = batch.commands[i];
         auto* self = reinterpret_cast<vr::IVRDriverInput*>(command.owner);
         const PatchedVtable* table = self != nullptr ? table_for(self) : nullptr;
-        if (table == nullptr || table->update.original == nullptr) {
+        const std::size_t slot = command.boolean ? kUpdateBooleanSlot : kUpdateScalarSlot;
+        if (table == nullptr || table->slots[slot].original == nullptr) {
             g_republish_errors.fetch_add(1, std::memory_order_relaxed);
             continue;
         }
-        const auto original = reinterpret_cast<UpdateScalarFn>(table->update.original);
         // A stop raised since tick() computed the batch wins (same re-check as the hook).
         const float value = stop_now() ? command.physical : command.value;
-        if (original(self, command.handle, value, 0.0) != vr::VRInputError_None) {
+        vr::EVRInputError result = vr::VRInputError_None;
+        if (command.boolean) {
+            const auto original = reinterpret_cast<UpdateBooleanFn>(table->slots[slot].original);
+            result = original(self, command.handle, value != 0.0f, 0.0);
+        } else {
+            const auto original = reinterpret_cast<UpdateScalarFn>(table->slots[slot].original);
+            result = original(self, command.handle, value, 0.0);
+        }
+        if (result != vr::VRInputError_None) {
             g_republish_errors.fetch_add(1, std::memory_order_relaxed);
         }
     }
@@ -201,31 +262,35 @@ std::uint32_t input_hook_install(vr::IVRDriverInput* const* interfaces, std::siz
         PatchedVtable& entry = g_tables[n];
         entry = PatchedVtable{};
         entry.vtable = vtable;
-        entry.create.original = vtable[kCreateScalarSlot];
-        entry.update.original = vtable[kUpdateScalarSlot];
-        entry.create.slot = vtable + kCreateScalarSlot;
-        entry.update.slot = vtable + kUpdateScalarSlot;
-        entry.create.replacement = reinterpret_cast<void*>(&hooked_create_scalar);
-        entry.update.replacement = reinterpret_cast<void*>(&hooked_update_scalar);
-        if (entry.create.original == entry.create.replacement || entry.update.original == entry.update.replacement) {
+        void* const replacements[kHookedSlotCount] = {
+            reinterpret_cast<void*>(&hooked_create_boolean), reinterpret_cast<void*>(&hooked_update_boolean),
+            reinterpret_cast<void*>(&hooked_create_scalar), reinterpret_cast<void*>(&hooked_update_scalar)};
+        bool ours = false;
+        for (std::size_t k = 0; k < kHookedSlotCount; ++k) {
+            entry.slots[k].slot = vtable + k;
+            entry.slots[k].original = vtable[k];
+            entry.slots[k].replacement = replacements[k];
+            ours = ours || entry.slots[k].original == replacements[k];
+        }
+        if (ours) {
             continue; // already ours (should not happen: duplicates are skipped above)
         }
         g_table_count.store(n + 1, std::memory_order_release);
-        VtableSlotPatch create{};
-        VtableSlotPatch update{};
-        const bool create_ok = patch_vtable_slot(vtable, kCreateScalarSlot, entry.create.replacement, create);
-        const bool update_ok = create_ok &&
-                               patch_vtable_slot(vtable, kUpdateScalarSlot, entry.update.replacement, update);
-        // patch_vtable_slot returned the same original that the entry already holds; only the
-        // installed flags change, which the hooks never read.
-        entry.create.installed = create.installed;
-        entry.update.installed = update.installed;
-        if (create_ok && update_ok) {
+        bool all_ok = true;
+        for (std::size_t k = 0; k < kHookedSlotCount && all_ok; ++k) {
+            VtableSlotPatch patch{};
+            all_ok = patch_vtable_slot(vtable, k, replacements[k], patch);
+            // Same original as recorded above; only the installed flag (never read by the
+            // hooks) changes.
+            entry.slots[k].installed = patch.installed;
+        }
+        if (all_ok) {
             ++patched;
         } else {
             // Partial patch: undo so that the hooks never see half a table.
-            (void)restore_vtable_slot(entry.create);
-            (void)restore_vtable_slot(entry.update);
+            for (VtableSlotPatch& slot_patch : entry.slots) {
+                (void)restore_vtable_slot(slot_patch);
+            }
         }
     }
     return patched;
@@ -292,8 +357,9 @@ bool input_hook_uninstall(std::uint32_t timeout_us) noexcept {
     bool restored = true;
     const std::uint32_t count = g_table_count.load(std::memory_order_acquire);
     for (std::uint32_t i = 0; i < count; ++i) {
-        restored = restore_vtable_slot(g_tables[i].create) && restored;
-        restored = restore_vtable_slot(g_tables[i].update) && restored;
+        for (VtableSlotPatch& slot_patch : g_tables[i].slots) {
+            restored = restore_vtable_slot(slot_patch) && restored;
+        }
     }
     // 2. Calls already inside a hook finish (they may still publish a sum).
     const std::uint64_t start = treadmill::monotonic_now_us();
@@ -330,7 +396,7 @@ InputHookStats input_hook_stats() noexcept {
     }
     const std::uint32_t count = g_table_count.load(std::memory_order_acquire);
     for (std::uint32_t i = 0; i < count; ++i) {
-        if (g_tables[i].update.installed) {
+        if (g_tables[i].slots[kUpdateScalarSlot].installed) {
             ++stats.vtables_patched;
         }
     }

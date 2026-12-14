@@ -20,6 +20,28 @@ bool add_axis_path(InjectorConfig& config, const char* path) noexcept {
     return true;
 }
 
+bool touch_path_for(const char* axis_path, char* out, std::size_t size) noexcept {
+    if (axis_path == nullptr || out == nullptr || size == 0) {
+        return false;
+    }
+    const char* slash = std::strrchr(axis_path, '/');
+    if (slash == nullptr || slash == axis_path) {
+        return false;
+    }
+    const std::size_t prefix = static_cast<std::size_t>(slash - axis_path) + 1; // keeps '/'
+    static const char kTouch[] = "touch";
+    if (prefix + sizeof(kTouch) > size) {
+        return false;
+    }
+    std::memcpy(out, axis_path, prefix);
+    std::memcpy(out + prefix, kTouch, sizeof(kTouch));
+    return true;
+}
+
+bool combine_touch(bool physical, double injection) noexcept {
+    return physical || (injection != 0.0 && std::isfinite(injection));
+}
+
 double injection_from_output(const InjectorConfig& config, bool stop_requested,
                              std::int32_t angular_mdeg_per_s) noexcept {
     // Stop first: nothing else is even looked at.
@@ -71,18 +93,52 @@ void StickInjector::configure(const InjectorConfig& config) noexcept {
     config_ = config;
     components_ = {};
     stats_ = InjectorStats{};
+    touch_paths_ = {};
+    touch_path_count = 0;
+    if (config_.force_touch) {
+        for (std::size_t i = 0; i < config_.axis_path_count; ++i) {
+            char path[kAxisPathBytes] = {};
+            if (!touch_path_for(config_.axis_paths[i].data(), path, sizeof(path))) {
+                continue;
+            }
+            bool duplicate = false;
+            for (std::size_t k = 0; k < touch_path_count; ++k) {
+                duplicate = duplicate || std::strncmp(touch_paths_[k].data(), path, kAxisPathBytes) == 0;
+            }
+            if (!duplicate) {
+                std::memcpy(touch_paths_[touch_path_count].data(), path, kAxisPathBytes);
+                ++touch_path_count;
+            }
+        }
+    }
 }
 
-bool StickInjector::name_matches(const char* name) const noexcept {
+bool StickInjector::name_matches(const char* name, bool boolean) const noexcept {
     if (name == nullptr) {
         return false;
     }
-    for (std::size_t i = 0; i < config_.axis_path_count; ++i) {
-        if (std::strncmp(name, config_.axis_paths[i].data(), kAxisPathBytes) == 0) {
+    const std::size_t count = boolean ? touch_path_count : config_.axis_path_count;
+    for (std::size_t i = 0; i < count; ++i) {
+        const char* path = boolean ? touch_paths_[i].data() : config_.axis_paths[i].data();
+        if (std::strncmp(name, path, kAxisPathBytes) == 0) {
             return true;
         }
     }
     return false;
+}
+
+float StickInjector::bare(const Component& c) const noexcept {
+    if (c.boolean) {
+        return (c.has_physical && c.physical != 0.0f) ? 1.0f : 0.0f;
+    }
+    return combine(c.has_physical ? c.physical : 0.0f, 0.0);
+}
+
+float StickInjector::output(const Component& c, double injection) const noexcept {
+    if (c.boolean) {
+        return combine_touch(c.has_physical && c.physical != 0.0f, injection) ? 1.0f : 0.0f;
+    }
+    return combine(c.has_physical ? c.physical : 0.0f, injection);
 }
 
 StickInjector::Component* StickInjector::find(std::uint64_t handle) noexcept {
@@ -108,7 +164,7 @@ bool StickInjector::target(const Component& c) const noexcept {
 }
 
 void StickInjector::on_component_created(std::uintptr_t owner, std::uint64_t container, const char* name,
-                                         std::uint64_t handle) noexcept {
+                                         std::uint64_t handle, bool boolean) noexcept {
     ++stats_.components_seen;
     Component* slot = find(handle); // a handle reused by the runtime replaces the old entry
     if (slot == nullptr) {
@@ -128,7 +184,8 @@ void StickInjector::on_component_created(std::uintptr_t owner, std::uint64_t con
     slot->owner = owner;
     slot->handle = handle;
     slot->container = container;
-    slot->candidate = name_matches(name);
+    slot->boolean = boolean;
+    slot->candidate = name_matches(name, boolean);
     // Inherit a role already resolved for the same container.
     for (const Component& c : components_) {
         if (&c != slot && c.used && c.container == container && c.role_known) {
@@ -210,6 +267,9 @@ float StickInjector::on_physical_update(std::uint64_t handle, float value, doubl
         ++stats_.unknown_updates;
         return value;
     }
+    if (c->boolean) {
+        return value; // not ours to interpret
+    }
     if (c->candidate) {
         // Kept even before the role is known, so a later binding starts from the real stick.
         c->physical = value;
@@ -230,6 +290,32 @@ float StickInjector::on_physical_update(std::uint64_t handle, float value, doubl
     return out;
 }
 
+bool StickInjector::on_physical_update_bool(std::uint64_t handle, bool value, double injection) noexcept {
+    Component* c = find(handle);
+    if (c == nullptr) {
+        ++stats_.unknown_updates;
+        return value;
+    }
+    if (!c->boolean) {
+        return value;
+    }
+    if (c->candidate) {
+        c->physical = value ? 1.0f : 0.0f;
+        c->has_physical = true;
+    }
+    if (!target(*c)) {
+        return value;
+    }
+    ++stats_.physical_updates;
+    const bool out = combine_touch(value, injection);
+    c->last_sent = out ? 1.0f : 0.0f;
+    c->has_sent = true;
+    if (injection != 0.0) {
+        c->settle_ticks = kSettleTicks; // same late-write protection as the axis
+    }
+    return out;
+}
+
 void StickInjector::tick(double injection, RepublishBatch& batch) noexcept {
     batch.count = 0;
     const bool injecting = injection != 0.0 && std::isfinite(injection);
@@ -238,13 +324,12 @@ void StickInjector::tick(double injection, RepublishBatch& batch) noexcept {
             continue;
         }
         const bool is_target = target(c);
-        const float physical = c.has_physical ? c.physical : 0.0f;
-        const float bare = combine(physical, 0.0);
-        float value = bare;
+        const float bare_value = bare(c);
+        float value = bare_value;
         bool send = false;
         if (is_target && injecting) {
             // Own cadence, independent of the controller driver.
-            value = combine(physical, injection);
+            value = output(c, injection);
             c.settle_ticks = kSettleTicks;
             send = true;
         } else if (c.settle_ticks > 0) {
@@ -253,7 +338,7 @@ void StickInjector::tick(double injection, RepublishBatch& batch) noexcept {
             // thread never stays on the stick longer than one period after the window began.
             --c.settle_ticks;
             send = true;
-        } else if (is_target && c.has_sent && c.last_sent != bare) {
+        } else if (is_target && c.has_sent && c.last_sent != bare_value) {
             send = true;
         }
         if (!send) {
@@ -266,8 +351,9 @@ void StickInjector::tick(double injection, RepublishBatch& batch) noexcept {
         RepublishCommand& command = batch.commands[batch.count++];
         command.owner = c.owner;
         command.handle = c.handle;
+        command.boolean = c.boolean;
         command.value = value;
-        command.physical = bare;
+        command.physical = bare_value;
         c.last_sent = value;
         c.has_sent = true;
         ++stats_.republished;
@@ -284,9 +370,10 @@ void StickInjector::neutral(RepublishBatch& batch) noexcept {
             continue;
         }
         c.settle_ticks = 0;
-        const float value = combine(c.has_physical ? c.physical : 0.0f, 0.0);
+        const float value = bare(c);
         batch.commands[batch.count].owner = c.owner;
         batch.commands[batch.count].handle = c.handle;
+        batch.commands[batch.count].boolean = c.boolean;
         batch.commands[batch.count].value = value;
         batch.commands[batch.count].physical = value;
         ++batch.count;

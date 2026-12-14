@@ -1,11 +1,13 @@
 // Interposition on vr::IVRDriverInput inside vrserver (D-22) and the injector's own cadence.
 //
-// install() patches the CreateScalarComponent and UpdateScalarComponent slots of every distinct
-// IVRDriverInput vtable it is given (one per interface version returned by the runtime). From
-// then on:
-//   * CreateScalarComponent of ANY driver is forwarded, then recorded by the StickInjector;
+// install() patches the Create/Update Boolean and Scalar component slots (0 to 3) of every
+// distinct IVRDriverInput vtable it is given (one per interface version returned by the
+// runtime). From then on:
+//   * Create{Boolean,Scalar}Component of ANY driver is forwarded, then recorded;
 //   * UpdateScalarComponent of ANY driver is forwarded; for a target stick axis the value is
-//     replaced by clamp(physical + injection, -1, 1), injection being computed at that instant.
+//     replaced by clamp(physical + injection, -1, 1), injection being computed at that instant;
+//   * UpdateBooleanComponent likewise; for a target stick touch the value is replaced by
+//     physical OR (injection != 0) when force_touch is set.
 // tick() is called by the driver's republish thread at its own cadence (republish_hz).
 //
 // Reentrance: a runtime adapter of an older interface version may forward to another patched
@@ -60,8 +62,11 @@ struct InputHookStats {
 };
 
 // Slots of IVRDriverInput, identical in versions _001 to _005 of the interface.
+constexpr std::size_t kCreateBooleanSlot = 0;
+constexpr std::size_t kUpdateBooleanSlot = 1;
 constexpr std::size_t kCreateScalarSlot = 2;
 constexpr std::size_t kUpdateScalarSlot = 3;
+constexpr std::size_t kHookedSlotCount = 4; // slots 0..3 are all patched, or none
 
 // Configures the injector and stores the callbacks. Call before install(). Refused (false)
 // while vtables are patched, including after an uninstall that could not drain the hooks.

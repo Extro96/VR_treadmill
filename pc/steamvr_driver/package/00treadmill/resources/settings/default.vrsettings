@@ -14,6 +14,7 @@
 		"target_hand": "left",
 		"stick_axis_paths": "/input/joystick/y,/input/thumbstick/y",
 		"republish_hz": 250,
+		"force_thumbstick_touch": true,
 
 		"debug_treadmill_device": false,
 		"log_scalar_components": true

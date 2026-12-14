@@ -29,6 +29,7 @@ constexpr const char* kDirection = "direction";                  // 1 or -1
 constexpr const char* kTargetHand = "target_hand";               // "left" or "right"
 constexpr const char* kAxisPaths = "stick_axis_paths";           // comma separated
 constexpr const char* kRepublishHz = "republish_hz";
+constexpr const char* kForceTouch = "force_thumbstick_touch";    // touch = true while injecting
 constexpr const char* kDebugDevice = "debug_treadmill_device";
 constexpr const char* kLogComponents = "log_scalar_components";
 } // namespace keys

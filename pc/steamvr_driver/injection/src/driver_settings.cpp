@@ -160,6 +160,10 @@ DriverSettings load_settings(SettingsSource& source, SettingsDiagnostics& diagno
         diagnostics.add("stick_axis_paths vide : aucun axe cible");
     }
 
+    bool force_touch = true;
+    (void)source.get_bool(keys::kForceTouch, force_touch);
+    inj.force_touch = force_touch;
+
     // Cadence and debug.
     std::int32_t hz = static_cast<std::int32_t>(kDefaultRepublishHz);
     if (source.get_int(keys::kRepublishHz, hz)) {

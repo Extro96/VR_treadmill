@@ -96,6 +96,7 @@ void test_empty_settings_are_inert() {
     CHECK(std::strcmp(s.injector.axis_paths[0].data(), "/input/joystick/y") == 0);
     CHECK(std::strcmp(s.injector.axis_paths[1].data(), "/input/thumbstick/y") == 0);
     CHECK_EQ(s.republish_hz, kDefaultRepublishHz);
+    CHECK(s.injector.force_touch); // default: touch forced while injecting
     CHECK(s.roller_diameter_mm == 0.0);
     CHECK(has(diag, "esp32_host vide"));
     CHECK(injection_from_output(s.injector, false, 500000) == 0.0);
@@ -115,6 +116,7 @@ void test_full_configuration() {
     src.integer(keys::kRepublishHz, 500);
     src.boolean(keys::kDebugDevice, true);
     src.boolean(keys::kLogComponents, false);
+    src.boolean(keys::kForceTouch, false);
     SettingsDiagnostics diag;
     const DriverSettings s = load_settings(src, diag);
     CHECK_EQ(diag.count, 0);
@@ -132,6 +134,7 @@ void test_full_configuration() {
     CHECK_EQ(s.republish_hz, 500);
     CHECK(s.debug_device);
     CHECK(!s.log_components);
+    CHECK(!s.injector.force_touch);
 }
 
 void test_enabled_without_gain_reports_and_stays_zero() {

@@ -28,9 +28,15 @@ public:
         *h = next_handle++;
         return vr::VRInputError_None;
     }
-    vr::EVRInputError UpdateBooleanComponent(vr::VRInputComponentHandle_t, bool, double) override {
+    vr::EVRInputError UpdateBooleanComponent(vr::VRInputComponentHandle_t c, bool v, double) override {
+        last_bool_component = c;
+        last_bool = v ? 1 : 0;
+        ++bool_updates;
         return vr::VRInputError_None;
     }
+    vr::VRInputComponentHandle_t last_bool_component = 0;
+    int last_bool = -1;
+    int bool_updates = 0;
     vr::EVRInputError CreateScalarComponent(vr::PropertyContainerHandle_t, const char*, vr::VRInputComponentHandle_t* h,
                                             vr::EVRScalarType, vr::EVRScalarUnits) override {
         *h = next_handle++;
@@ -248,6 +254,74 @@ void test_end_to_end() {
     CHECK_EQ(input_hook_stats().republish_errors, 0);
 }
 
+// Touch boolean of the target stick: forced while injecting, physical as soon as a stop is
+// requested, at our cadence and on the controller's own updates.
+void test_touch_forced_and_stop() {
+    g_machine.set_stop(g_now, false);
+    InputHookCallbacks callbacks{};
+    callbacks.injection = &injection_source;
+    callbacks.stop = &stop_flag;
+    callbacks.role = &role_of;
+    InjectorConfig config = g_config; // force_touch defaults to true
+    CHECK(config.force_touch);
+    CHECK(input_hook_configure(config, callbacks));
+    FakeDriverInput runtime;
+    vr::IVRDriverInput* interfaces[1] = {&runtime};
+    CHECK_EQ(input_hook_install(interfaces, 1), 1);
+
+    vr::IVRDriverInput* controller = &runtime;
+    vr::VRInputComponentHandle_t y = 0, touch = 0, click = 0, right_touch = 0;
+    CHECK(controller->CreateScalarComponent(kLeft, "/input/joystick/y", &y, vr::VRScalarType_Absolute,
+                                            vr::VRScalarUnits_NormalizedTwoSided) == vr::VRInputError_None);
+    CHECK(controller->CreateBooleanComponent(kLeft, "/input/joystick/touch", &touch) == vr::VRInputError_None);
+    CHECK(controller->CreateBooleanComponent(kLeft, "/input/joystick/click", &click) == vr::VRInputError_None);
+    CHECK(controller->CreateBooleanComponent(kRight, "/input/joystick/touch", &right_touch) ==
+          vr::VRInputError_None);
+    controller->UpdateBooleanComponent(touch, false, 0.0);
+    CHECK_EQ(runtime.last_bool, 0);
+    drive_active();
+    input_hook_tick(); // roles, then republish y and touch
+    CHECK(runtime.last_bool_component == touch);
+    CHECK_EQ(runtime.last_bool, 1);
+    // The controller reports "thumb off": still forced while injecting.
+    controller->UpdateBooleanComponent(touch, false, 0.0);
+    CHECK_EQ(runtime.last_bool, 1);
+    // Other booleans and the right hand are untouched.
+    controller->UpdateBooleanComponent(click, false, 0.0);
+    CHECK_EQ(runtime.last_bool, 0);
+    controller->UpdateBooleanComponent(right_touch, false, 0.0);
+    CHECK_EQ(runtime.last_bool, 0);
+
+    // Stop: the very next controller update carries the physical touch, and so does the tick.
+    g_machine.set_stop(g_now, true);
+    controller->UpdateBooleanComponent(touch, false, 0.0);
+    CHECK_EQ(runtime.last_bool, 0);
+    runtime.last_bool = -1;
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 0);
+    // Physical touch true during the stop is passed as is.
+    controller->UpdateBooleanComponent(touch, true, 0.0);
+    CHECK_EQ(runtime.last_bool, 1);
+    controller->UpdateBooleanComponent(touch, false, 0.0);
+    g_machine.set_stop(g_now, false);
+
+    // Link lost: touch returns to physical at the next tick.
+    drive_active();
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 1);
+    g_now += 251 * kMs;
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 0);
+
+    // Unload while injecting: physical touch restored.
+    drive_active();
+    input_hook_tick();
+    CHECK_EQ(runtime.last_bool, 1);
+    CHECK(input_hook_uninstall(100000u));
+    CHECK_EQ(runtime.last_bool, 0);
+    CHECK_EQ(input_hook_stats().republish_errors, 0);
+}
+
 // Reinstall after uninstall (driver re-initialised), nested adapter calls, and the stop re-read
 // just before forwarding when the injection was computed before the stop.
 void test_reinstall_nested_and_late_stop() {
@@ -294,5 +368,6 @@ void test_reinstall_nested_and_late_stop() {
 int main() {
     RUN(test_end_to_end);
     RUN(test_reinstall_nested_and_late_stop);
+    RUN(test_touch_forced_and_stop);
     return test::finish("test_input_hook");
 }

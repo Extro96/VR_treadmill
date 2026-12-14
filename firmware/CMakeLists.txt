@@ -15,6 +15,12 @@ foreach(defaults_file IN LISTS SDKCONFIG_DEFAULTS)
        OR defaults_path STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/profiles/network_simulated.defaults")
         list(APPEND COMPONENTS bench_http esp_netif esp_event esp_wifi esp_http_server nvs_flash lwip)
     endif()
+    if(defaults_path STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/profiles/hub_real.defaults"
+       OR defaults_path STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/profiles/hub_simulated.defaults")
+        list(APPEND COMPONENTS vfs bench_snapshot
+             hub_core hub_features magnet_check wifi_ap_portal status_indicator
+             esp_netif esp_event esp_wifi esp_http_server nvs_flash lwip esp_driver_rmt esp_driver_gpio)
+    endif()
 endforeach()
 list(REMOVE_DUPLICATES COMPONENTS)
 

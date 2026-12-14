@@ -11,6 +11,13 @@
 
 #include <stddef.h>
 
+#if defined(ESP_PLATFORM) /* Host tests build this file without an SDK configuration. */
+#include "sdkconfig.h"
+#endif /* defined(ESP_PLATFORM) */
+#if defined(CONFIG_BENCH_HUB) /* Magnet test feed for the hub profile only. */
+#include "hub_app.h"
+#endif /* defined(CONFIG_BENCH_HUB) */
+
 /******************************************************************************/
 /*                              PRIVATE DEFINES                               */
 /******************************************************************************/
@@ -290,6 +297,9 @@ static int32_t prv_run_slot(bench_app_t* app, uint64_t now_us)
     {
         prv_read_sample(app, now_us);
         prv_read_diagnostic(app);
+#if defined(CONFIG_BENCH_HUB) /* Magnet test reuses this cycle's registers: no extra I2C. */
+        hub_app_on_diagnostic(&work->sample, &work->diagnostic);
+#endif /* defined(CONFIG_BENCH_HUB) */
         ret = sensor_port_now_us(&app->port, &completed_us);
     }
 

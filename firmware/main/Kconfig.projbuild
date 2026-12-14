@@ -31,6 +31,14 @@ menu "Treadmill bench"
         depends on BENCH_REAL || BENCH_SIMULATED
         default n
 
+    config BENCH_HUB
+        bool "Configuration hub (setup AP, captive portal, hub HTTP, TC01)"
+        depends on (BENCH_REAL || BENCH_SIMULATED) && !BENCH_NETWORK
+        default n
+        help
+            Replaces the bounded station diagnostics: Wi-Fi comes from the
+            setup AP / WPS / stored credentials and the hub serves port 80.
+
     config BENCH_WIFI_SSID
         string "Local station SSID"
         depends on BENCH_NETWORK

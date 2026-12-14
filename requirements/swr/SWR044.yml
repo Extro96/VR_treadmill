@@ -18,7 +18,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §5 ; D-09
+  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §5 ; D-09
 status: solution_proposee_a_valider
 text: |
   Le hub est servi depuis la flash, sans ressource externe, en onglets État, Wi-Fi, Aimant, Tapis, Jeu, Driver et Système, sur les routes de la conception. Il conserve trois sessions HTTP, le script précompressé, des réponses bornées et l’indépendance de l’acquisition. Le contrat JSON 1 de /api/onboard n’est pas modifié ; chaque nouvelle route a un schéma versionné. Cette spécification étend SWR033 pour la phase hub, sans réécrire son historique. La taille de l’application est revérifiée avec le hub complet.

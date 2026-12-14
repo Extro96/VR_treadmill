@@ -18,7 +18,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §7 ; D-09
+  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §7 ; D-09
 status: solution_proposee_a_valider
 text: |
   Pendant un test lancé depuis le hub, le firmware agrège sans historique AGC minimal, maximal et moyen, MAGNITUDE minimale et maximale, nombres d’échantillons avec ML, MH ou sans MD, et 16 secteurs angulaires visités. Le verdict est Absent, Trop faible, Trop fort, Limite, Décentré, Incomplet ou Compatible selon les seuils proposés de la conception, pour un AGC maximal de 128 : Compatible entre 32 et 96, Limite entre 13 et 32 ou entre 96 et 115, Trop fort sous 13 ou MH, Trop faible au-dessus de 115 ou ML, Décentré au-delà de 15 % d’écart de MAGNITUDE sur le tour. Chaque verdict a un conseil. Ces seuils sont à calibrer sur le banc avec au moins trois aimants ou entrefers connus avant d’être tenus pour fiables. La page affiche aussi une jauge AGC en direct.

@@ -11,7 +11,7 @@ header: |
   Canal de configuration TCP
 level: 1.37
 links:
-- SWR049: 1PMlRIVI2ojJqm-emHM7WX0qI64kCXgQTRVF-LfNhjY=
+- SWR049: rFWP4Bl25MOEuivXOLygLK09B5HSfqHcu3CUFja4Z40=
 - SWR050: HEwz-RDnhyrOWSp_z7HFUKfLLuTNWTZndT-J4ELJ4hY=
 normative: true
 phase: hub_configuration
@@ -21,6 +21,6 @@ source: |
   docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
 status: specifie_non_execute
 text: |
-  Vecteurs binaires PROF, PACK et PING valides et invalides (taille, signature, CRC, session, génération). Client d’une autre adresse que l’abonné : refusé. Coupure réseau, silence de plus de 3 s, redémarrage de l’ESP32 (nouveau boot_id) et redémarrage de SteamVR : reconnexion et réception du profil courant sans action. Écriture du profil pendant une connexion établie : PROF reçu et acquitté. Firmware sans port 8083 : le driver garde ses valeurs locales. Flux UD01 et acquisition inchangés pendant ces essais.
+  Vecteurs binaires PROF et PACK valides et invalides (taille, signature, CRC, session, génération). Client d’une autre adresse que l’abonné : refusé. Coupure réseau, expiration de US01, redémarrage de l’ESP32 (nouveau boot_id) et redémarrage de SteamVR : reconnexion et réception du profil courant sans action. Écriture du profil pendant une connexion établie : PROF reçu et acquitté. Firmware sans port 8083 : le driver garde ses valeurs locales. Condition U11 : avec et sans connexion TCP établie, et pendant 100 changements de profil, comparer le débit et les intervalles UDP (99 trames/s, intervalle maximal), les compteurs et durées I²C, la mémoire libre minimale et le plus grand bloc ; aucune dégradation mesurable n’est admise sans décision de l’utilisateur.
 verification: |
   Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.

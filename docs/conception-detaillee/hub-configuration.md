@@ -138,6 +138,25 @@ rien installer :
 | Web Bluetooth depuis une page | Page web hébergée en HTTPS | Non, mais Chrome uniquement, pas d’iOS, page Internet à maintenir | Écarté |
 | Application maison | Sur mesure | Oui | Écarté (U10) |
 
+### Coût d’un provisionnement Bluetooth (question U11)
+
+Garder le Bluetooth pour transmettre les identifiants impliquerait :
+
+| Poste | Impact | Source ou méthode |
+| --- | --- | --- |
+| RAM pendant le provisionnement | Environ 90 Ko de moins : 230 Ko libres en station seule contre 140 Ko avec BLE et Wi-Fi | Mesures d’Espressif sur ESP32 (exemples *station* et *provision*) |
+| RAM après le provisionnement | Récupérable en arrêtant le provisionnement et en libérant la mémoire du contrôleur Bluetooth jusqu’au redémarrage | API `esp_bt_controller_mem_release` |
+| Flash | Pile NimBLE, contrôleur Bluetooth et protocomm : plusieurs centaines de Ko, estimés à 250–400 Ko, à mesurer sur un build | Estimation, non mesurée |
+| Partition | L’application occupe 826 Ko sur 1 Mio : le BLE ne tient pas. Il faut une nouvelle table de partitions (par exemple 1,5 à 2 Mio pour l’application, la flash fait 4 Mio), donc un flash complet et une mise à jour de la procédure de récupération APP-only | Mesure du dernier candidat |
+| Radio | Wi-Fi et Bluetooth partagent la même antenne en temps partagé pendant le provisionnement | Coexistence ESP32 |
+| Firmware | Modéré : composant `espressif/network_provisioning` à intégrer, épingler et inventorier sous D-09 | Composant Espressif |
+| Côté téléphone, sans application tierce | Soit une **page Web Bluetooth** hébergée en HTTPS (Chrome sur Android, Windows, macOS ; **pas d’iPhone**, Safari ne gère pas Web Bluetooth), avec le protocole d’Espressif (SRP6a + AES-GCM) à réimplémenter en JavaScript ou un protocole ouvert plus simple et non chiffré comme Improv Wi-Fi ; soit une **application maison** Android et iOS, avec compte développeur Apple, publication et maintenance | — |
+
+Conclusion : sans application, le Bluetooth ne couvre pas l’iPhone. Il
+coûte une partition plus grande, environ 90 Ko de RAM pendant la mise en
+service et un client à développer, pour un bénéfice limité à Android et
+aux PC. Le portail captif et le WPS restent recommandés.
+
 ### WPS bouton-poussoir
 
 - **Déclenchement** : appui court de 1 à 3 s sur le bouton du tapis (§8),
@@ -266,7 +285,7 @@ sans serveur côté PC.
 | Messages | Binaires, taille fixe, champs décodés un par un. En-tête `TC01`, type, longueur, `session` du flux UDP |
 | `PROF` (ESP32 → PC) | Profil complet : version de schéma, génération (non nulle, incrémentée à chaque écriture), valeurs à largeur fixe, CRC-32 du profil |
 | `PACK` (PC → ESP32) | Acquittement d’une génération : `APPLIQUE`, `DIFFERE_EN_MOUVEMENT`, `REFUSE_BORNES` ou `SCHEMA_INCONNU`. Un profil différé reçoit un second `PACK` quand il est appliqué |
-| `PING` (PC → ESP32) | Chaque seconde ; l’ESP32 ferme la connexion après 3 s de silence, comme l’abonnement UDP de D-21 |
+| Vie du lien | Aucun message périodique sur TCP : l’abonnement `US01`, déjà renouvelé chaque seconde en UDP (D-21), sert de preuve de vie. L’ESP32 ferme la connexion TCP quand l’abonnement expire (3 s) |
 | Envoi | À l’acceptation de la connexion, puis après chaque écriture du profil |
 | Changement de session | Un nouveau `boot_id` de l’ESP32 ferme la connexion ; le driver la rouvre et reçoit le profil courant |
 
@@ -282,10 +301,32 @@ ni le mouvement : le driver garde son dernier profil valide.
 
 Côté ESP32, le service réseau existant gère la socket d’écoute et la
 socket client en mode non bloquant, avec des tampons statiques de 128
-octets. Deux sockets lwIP s’ajoutent à l’inventaire D-09. Le service ne
-touche ni le bus I²C ni le flux de mesure.
+octets. Le service ne touche ni le bus I²C ni le flux de mesure.
 
-Alternatives écartées : messages de configuration sur UDP avec
+### Coût du canal TCP sur l’ESP32
+
+Extro accepte le TCP à condition qu’il ne dégrade pas les performances
+(U11). Estimation, à confirmer par mesure (TST038) :
+
+| Ressource | Coût | Ordre de grandeur |
+| --- | --- | --- |
+| Sockets lwIP | 2 de plus (écoute + client). Le profil actuel en utilise 8 sur 8 (3 sessions HTTP, 3 internes HTTP, 2 pour le flux) : `CONFIG_LWIP_MAX_SOCKETS` passe de 8 à 10, la valeur par défaut d’ESP-IDF | Une entrée de table par socket |
+| RAM SDK | Deux blocs de contrôle TCP et des tampons uniquement pendant un envoi. Un profil fait moins de 128 octets : une seule trame, loin des fenêtres TCP | Environ 1 Ko au repos, quelques centaines d’octets en plus pendant un envoi |
+| RAM propre | Deux tampons statiques de 128 octets | 256 octets |
+| Tâche | Aucune : le service réseau existant interroge les sockets non bloquantes à sa cadence de 10 ms | 0 |
+| CPU et radio en régime établi | Aucun trafic : la vie du lien passe par `US01` | 0 trame par seconde |
+| CPU et radio à un changement de profil | Un `PROF` (moins de 128 octets), un `PACK` et leurs acquittements TCP | 4 trames, une fois, contre 100 trames UDP par seconde pour la mesure |
+| À l’ouverture | Poignée de main TCP et premier `PROF` | Moins de 10 trames, une fois par session |
+
+L’acquisition reste sur le cœur 0 ; la pile réseau et le service sont sur
+le cœur 1. Le flux UDP à 100 Hz n’attend jamais le TCP : il passe par sa
+propre socket, et TCP n’envoie rien en régime établi. Le seul risque est
+une retransmission TCP sur un lien dégradé, qui ne porte que sur une trame
+de moins de 128 octets. Pour comparaison, une seule recharge de la page du
+hub transmet environ 4 Ko.
+
+Alternatives écartées : maintien du lien par un `PING` TCP chaque seconde
+(trafic inutile, `US01` suffit) ; messages de configuration sur UDP avec
 acquittement et répétitions (premier jet, remplacé à la demande d’Extro) ;
 connexion ouverte par l’ESP32 vers un serveur du driver (pare-feu) ;
 lecture HTTP `GET /api/profile` par le driver (client HTTP dans le driver,
@@ -331,6 +372,22 @@ plage de champ de 30 à 90 mT, un entrefer typique de 0,5 à 3 mm selon
 l’aimant, un excentrement maximal de 0,25 mm pour un aimant de 6 mm, et
 recommande de régler la distance pour placer l’AGC vers le milieu de sa
 plage.
+
+### 3,3 V ou 5 V ?
+
+L’AGC est le gain automatique du capteur : il amplifie plus ou moins le
+signal des sondes à effet Hall pour le garder constant, et compense
+l’entrefer, la température et le vieillissement de l’aimant. Sa valeur dit
+donc combien le capteur doit « tendre l’oreille ».
+
+Alimenter l’AS5600 en 5 V ne donne pas une meilleure mesure. La fiche
+technique donne la même résolution (12 bits), la même plage de champ
+(30–90 mT) et la même non-linéarité (±1°) pour les deux modes ; seule
+l’échelle du registre AGC passe de 0–128 à 0–255, une graduation plus fine
+d’un indicateur et non un gain de précision. En 5 V, le seuil haut d’entrée
+I²C vaut 0,7 × 5 V = 3,5 V, au-dessus des 3,3 V de l’ESP32, dont les broches
+ne tolèrent pas le 5 V : il faudrait un adaptateur de niveau. Le 3,3 V est
+conservé, avec VDD3V3 relié à VDD5V comme l’exige la fiche technique.
 
 ### Lecture sans perturber l’acquisition
 
@@ -483,8 +540,8 @@ Tranché par Extro le 14 décembre 2026 (U10) :
 
 Encore ouverts :
 
-1. **Détail de D-24** : table du §6 et canal TCP ouvert par le driver
-   (recommandé) plutôt que par l’ESP32.
+1. **Détail de D-24** : table du §6. Le canal TCP ouvert par le driver est
+   accepté sous condition de coût (U11), à confirmer par mesure (TST038).
 2. **Délais de repli** : 60 s au démarrage et 5 min après une perte.
 3. **Broches** du bouton et de la LED, modèle de LED et adaptation de
    niveau.
@@ -500,6 +557,8 @@ Encore ouverts :
   registres STATUS, AGC, MAGNITUDE, plage 30–90 mT, entrefer, excentrement.
 - [Exemple `captive_portal` d’ESP-IDF](https://sourcevu.sysprogs.com/espressif/examples/protocols/http_server/captive_portal/files/main/main.c) :
   DNS captif, redirection 302 et option DHCP 114.
+- [Consommation mémoire ESP32 selon les exemples Espressif](https://docs.espressif.com/projects/esp-techpedia/en/latest/esp-friends/advanced-development/system/ram-usage.html) :
+  RAM libre en station seule et avec provisionnement BLE.
 - [Exemple `wps` d’ESP-IDF](https://sourcevu.sysprogs.com/espressif/examples/wifi/wps/files/main/wps.c) :
   `esp_wifi_wps_enable` / `esp_wifi_wps_start` en mode PBC, en station.
 - [Pilote RMT d’ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/rmt.html) :

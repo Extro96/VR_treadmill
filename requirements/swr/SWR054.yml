@@ -19,7 +19,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09
+  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §8 ; D-09
 status: solution_proposee_a_valider
 text: |
   Une LED WS2812B ou SK6812 est pilotée par le périphérique RMT d’ESP-IDF avec l’encodeur d’octets du SDK, à partir d’une trame statique de 3 octets ; le composant espressif/led_strip n’est pas utilisé. La tâche de service existante calcule l’état affiché et l’envoie au plus à 50 Hz, sans attente active ni accès au bus I²C. La luminosité est plafonnée à 25 % par défaut et réglable dans le hub. L’adaptation de niveau de la donnée (LED spécifiée 3,3 V, alimentation 3,3 V ou adaptateur), la résistance série et le découplage sont fixés dans le contrat matériel avec la broche.

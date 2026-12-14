@@ -18,7 +18,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §5 ; D-09
+  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §5 ; D-09
 status: solution_proposee_a_valider
 text: |
   Les écritures sont des POST de corps application/x-www-form-urlencoded de 512 octets au plus, lus dans un tampon statique ; un dépassement donne 413. Chaque champ est validé (type, bornes, longueur) avant toute écriture ; une requête invalide ne modifie rien et nomme le champ refusé. Un POST portant un en-tête Origin différent de l’hôte servi est refusé. Les actions destructrices demandent une confirmation dans la page et redémarrent l’ESP32 après la réponse.

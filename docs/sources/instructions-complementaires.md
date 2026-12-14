@@ -120,3 +120,17 @@ reçoit une réponse dans la conception (§6) : possible, mais une connexion
 ouverte par le driver est recommandée. L’effacement par le bouton est
 interprété comme l’oubli des seuls identifiants Wi-Fi, profils conservés.
 
+## U11 — Questions sur l’AGC, le Bluetooth et le coût du TCP
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Que représente l'AGC ? Il est possible d'alimenter l'AS5600 en 5V et on obtiendrait quelque chose de mieux ?
+> Si on garde le Bluetooth pour l'authentification WiFi, qu'est-ce que cela implique en terme de place dans le FW et de dev ?
+> J'accepte ta proposition sur le TCP si cela ne consomme pas de ressources sur l'ESP32 qui risquerait de dégrader ses performances.
+
+Autorité produit : utilisateur. Le canal TCP ouvert par le driver est
+accepté sous condition de ne pas dégrader les performances de l’ESP32 ; la
+condition est chiffrée dans la conception (§6) et devient un critère de
+TST038. Le 3,3 V est conservé. Le Bluetooth reste écarté tant que
+l’utilisateur ne le redemande pas ; son coût est documenté (§4).
+

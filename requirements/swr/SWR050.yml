@@ -18,7 +18,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
+  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §6 ; D-09
 status: solution_proposee_a_valider
 text: |
   Détail D-24 à valider. Le driver borne chaque valeur reçue ; une valeur hors bornes fait refuser tout le profil et conserver le dernier valide. Un profil n’est appliqué que lorsque la vitesse publiée est nulle ou hors mouvement D-21, sinon il est différé au prochain arrêt. Tant qu’aucun profil valide n’est reçu pour la session courante, les valeurs de steamvr.vrsettings s’appliquent, ce qui garde compatible un firmware sans port TCP 8083. L’ESP32 ne peut pas activer l’injection. L’arrêt D-21 reste prioritaire. Chaque génération appliquée, différée ou refusée est journalisée avec sa cause.

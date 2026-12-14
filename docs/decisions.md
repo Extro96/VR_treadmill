@@ -383,10 +383,12 @@ dépend du PC, de SteamVR ou de la manette reste dans `steamvr.vrsettings` :
 adresse de l’ESP32, interrupteur `injection_enabled`, main et axes ciblés,
 cadence, débogage. Les seuils D-21 restent des constantes du driver.
 
-**Canal.** TCP 8083 sur l’ESP32. Le driver ouvre la connexion et la garde ;
-l’ESP32 y pousse le profil (`PROF`) à la connexion et après chaque
-modification ; le driver acquitte l’application (`PACK`) et maintient le
-lien (`PING`). Une connexion ouverte par l’ESP32 vers le PC est possible
+**Canal.** TCP 8083 sur l’ESP32, **accepté par l’utilisateur sous condition
+de ne pas dégrader les performances (U11)**. Le driver ouvre la connexion
+et la garde ; l’ESP32 y pousse le profil (`PROF`) à la connexion et après
+chaque modification ; le driver acquitte l’application (`PACK`). La vie du
+lien passe par l’abonnement `US01` existant : aucun trafic TCP en régime
+établi. Une connexion ouverte par l’ESP32 vers le PC est possible
 mais écartée : le driver devrait écouter en serveur et le pare-feu Windows
 bloque par défaut les connexions entrantes. Le flux `UD01` reste en UDP et
 inchangé. Le premier jet sur UDP (`UD02`, `UP01`, `UA01`) est remplacé.

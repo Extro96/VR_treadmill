@@ -17,7 +17,7 @@ phase: hub_configuration
 ref: ''
 reviewed: null
 source: |
-  U08/U09/U10 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09
+  U08 à U11 ; docs/conception-detaillee/hub-configuration.md §2 ; D-09
 status: solution_proposee_a_valider
 text: |
   Le point d’accès a pour SSID TreadmillVR-XXXX (fin de l’adresse MAC), l’adresse 192.168.4.1/24, un serveur DHCP du SDK et 2 clients au plus. Il est ouvert, sans mot de passe (décision U10) ; le mot de passe saisi dans le portail transite donc en clair sur sa radio, limite acceptée et documentée. Il n’existe qu’en mise en service et se ferme 30 s après un raccordement réussi.

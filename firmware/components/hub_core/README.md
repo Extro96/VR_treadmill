@@ -20,8 +20,3 @@ Base commune du hub de configuration (REQ024-029, SWR038-053, D-24/D-25).
 4. Build firmware : `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;profiles/hub_real.defaults" build`
    (ou `hub_simulated.defaults`). `CONFIG_BENCH_HUB` enregistre les composants hub ;
    la colle est dans `firmware/main/hub_app.c`.
-
-## Code tiers
-
-- `hub_features/web/vendor/jsqr` : jsQR 1.4.0, licence Apache 2.0 (texte dans ce dossier),
-  minifié et servi en `/qr.js` (≈ 47 Ko gzip, chargé seulement au scan d'un QR code Wi-Fi).

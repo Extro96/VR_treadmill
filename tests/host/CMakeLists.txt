@@ -157,11 +157,3 @@ add_test(NAME hub_http_form COMMAND hub_http_form)
 add_executable(hub_ud01 test_ud01.c "${BENCH_COMPONENTS_DIR}/hub_features/src/ud01.c")
 target_include_directories(hub_ud01 PRIVATE "${BENCH_COMPONENTS_DIR}/hub_features/include")
 add_test(NAME hub_ud01 COMMAND hub_ud01)
-
-# Wi-Fi QR parser of the hub page (JavaScript): runs when Node.js is installed.
-find_program(NODE_EXECUTABLE node)
-if(NODE_EXECUTABLE)
-    add_test(NAME hub_wifi_qr COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../hub/test_wifi_qr.js")
-else()
-    message(STATUS "Skipping hub_wifi_qr: node not found")
-endif()

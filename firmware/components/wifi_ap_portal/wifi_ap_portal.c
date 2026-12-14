@@ -22,6 +22,7 @@ static char s_ip[16];
 static char s_try_ssid[33];
 static char s_try_pass[65];
 static uint8_t s_ap_clients;
+static bool s_wps_pending;
 
 static TimerHandle_t s_fallback;   /* 60 s boot / 5 min perte de lien */
 static TimerHandle_t s_retry;      /* réessai STA en AP sans client */
@@ -139,7 +140,9 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         }
         case WIFI_EVENT_STA_WPS_ER_SUCCESS:
             (void)esp_wifi_wps_disable();
+            s_wps_pending = true;
             set_state(WIFI_PORTAL_STA_CONNECTING);
+            xTimerChangePeriod(s_fallback, pdMS_TO_TICKS(WIFI_AP_PORTAL_BOOT_TIMEOUT_MS), 0);
             (void)esp_wifi_connect();
             break;
         case WIFI_EVENT_STA_WPS_ER_FAILED:
@@ -153,6 +156,13 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         const ip_event_got_ip_t *e = data;
         (void)snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&e->ip_info.ip));
         xTimerStop(s_fallback, 0);
+        if (s_wps_pending && s_store != NULL) {
+            wifi_config_t c;
+            if (esp_wifi_get_config(WIFI_IF_STA, &c) == ESP_OK) {
+                (void)s_store->save((const char *)c.sta.ssid, (const char *)c.sta.password);
+            }
+            s_wps_pending = false;
+        }
         if (s_try == WIFI_PORTAL_TRY_RUNNING) {
             xTimerStop(s_try_timer, 0);
             if (s_store != NULL) {
@@ -166,12 +176,6 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             set_state(WIFI_PORTAL_STA_READY);
         } else {
             set_state(WIFI_PORTAL_STA_READY);
-        }
-        if (s_state == WIFI_PORTAL_WPS && s_store != NULL) {
-            wifi_config_t c;
-            if (esp_wifi_get_config(WIFI_IF_STA, &c) == ESP_OK) {
-                (void)s_store->save((const char *)c.sta.ssid, (const char *)c.sta.password);
-            }
         }
         ESP_LOGI(TAG, "IP %s", s_ip);
     }

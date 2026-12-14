@@ -30,9 +30,34 @@ static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t err)
     return redirect(req);
 }
 
+static int hexval(char c)
+{
+    if (c >= '0' && c <= '9') { return c - '0'; }
+    if (c >= 'a' && c <= 'f') { return c - 'a' + 10; }
+    if (c >= 'A' && c <= 'F') { return c - 'A' + 10; }
+    return -1;
+}
+
+/* Décodage application/x-www-form-urlencoded en place. */
+static void url_decode(char *s)
+{
+    char *o = s;
+    for (const char *i = s; *i != '\0'; ++i) {
+        if (*i == '+') {
+            *o++ = ' ';
+        } else if (*i == '%' && hexval(i[1]) >= 0 && hexval(i[2]) >= 0) {
+            *o++ = (char)((hexval(i[1]) << 4) | hexval(i[2]));
+            i += 2;
+        } else {
+            *o++ = *i;
+        }
+    }
+    *o = '\0';
+}
+
 static esp_err_t wifi_post(httpd_req_t *req)
 {
-    char body[160];
+    char body[512];
     if (req->content_len >= sizeof(body)) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "trop long");
     }
@@ -41,13 +66,19 @@ static esp_err_t wifi_post(httpd_req_t *req)
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
     }
     body[n] = '\0';
-    char ssid[33] = {0};
-    char pass[65] = {0};
-    if (httpd_query_key_value(body, "ssid", ssid, sizeof(ssid)) != ESP_OK || ssid[0] == '\0') {
+    /* Champs encodés : jusqu'à 3 octets par caractère avant décodage. */
+    char ssid[3 * 32 + 1] = {0};
+    char pass[3 * 64 + 1] = {0};
+    if (httpd_query_key_value(body, "ssid", ssid, sizeof(ssid)) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "ssid");
     }
     (void)httpd_query_key_value(body, "pass", pass, sizeof(pass));
-    /* TODO : décoder %XX (url-encoded) avant l'essai. */
+    url_decode(ssid);
+    url_decode(pass);
+    if (ssid[0] == '\0' || strlen(ssid) > 32U || strlen(pass) > 64U) {
+        memset(pass, 0, sizeof(pass));
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "longueur");
+    }
     esp_err_t e = wifi_ap_portal_try_credentials(ssid, pass);
     memset(pass, 0, sizeof(pass));
     httpd_resp_set_type(req, "application/json");

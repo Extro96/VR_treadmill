@@ -21,12 +21,29 @@
 #define SENSOR_PORT_MAX_LENGTH ((uint32_t)4)    /* Maximum combined read length in bytes. */
 #define SENSOR_PORT_SDA_PIN ((uint32_t)21)      /* HP bus SDA GPIO. */
 #define SENSOR_PORT_SCL_PIN ((uint32_t)22)      /* HP bus SCL GPIO. */
+
+#if defined(ESP_PLATFORM) /* Host tests build without an SDK configuration. */
+#include "sdkconfig.h"
+#endif /* defined(ESP_PLATFORM) */
+
+#if defined(CONFIG_BENCH_HUB) /* Wi-Fi always on: use the proven as5600_onboard bus profile. */
+/* With Wi-Fi running, a 1 ms SDK wait (one tick at 1 kHz, so 0..1 ms in
+ * practice) expired every 1.5-3 s and each expiry recreated the bus. The
+ * onboard bench, 0 % loss with Wi-Fi, uses 100 kHz, a 100 ms wait and the
+ * internal pull-ups. The hub keeps one 10 ms acquisition period as the wait. */
+#define SENSOR_PORT_CLOCK_HZ ((uint32_t)100000)       /* Proven onboard bus clock. */
+#define SENSOR_PORT_TIMEOUT_US ((uint32_t)10000)      /* One acquisition period. */
+#define SENSOR_PORT_MAX_DURATION_US ((uint32_t)5000)  /* 100 kHz read (~0.6 ms) plus Wi-Fi ISR latency. */
+#define SENSOR_PORT_INTERNAL_PULLUP (true)            /* As the onboard bench; external 4.7 kOhm still advised. */
+#else /* Wi-Fi-off bench profiles keep their qualified values. */
 #define SENSOR_PORT_CLOCK_HZ ((uint32_t)400000) /* I2C fast mode profile frequency. */
+#define SENSOR_PORT_TIMEOUT_US ((uint32_t)1000)      /* Maximum SDK wait parameter in microseconds. */
+#define SENSOR_PORT_MAX_DURATION_US ((uint32_t)2000) /* Inclusive measured transfer limit. */
+#define SENSOR_PORT_INTERNAL_PULLUP (false)          /* External pull-ups only. */
+#endif /* defined(CONFIG_BENCH_HUB) */
 
 /* ----------------------------- TIMING DEFINES ------------------------------ */
 
-#define SENSOR_PORT_TIMEOUT_US ((uint32_t)1000)      /* Maximum SDK wait parameter in microseconds. */
-#define SENSOR_PORT_MAX_DURATION_US ((uint32_t)2000) /* Inclusive measured transfer limit. */
 
 /******************************************************************************/
 /*                                PUBLIC TYPES                                */

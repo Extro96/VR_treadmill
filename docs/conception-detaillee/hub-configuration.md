@@ -555,8 +555,8 @@ propositions à valider sur le montage réel.
   du test aimant, trame LED et profils sont statiques. Les composants SDK
   ajoutés (NVS, AP, DHCP serveur, balayage, WPS, RMT, sockets TCP, mDNS si
   retenu) sont inventoriés et qualifiés
-  comme les autres. La taille de l’application (1 Mio) doit être revérifiée
-  avec le hub complet.
+  comme les autres. Taille revérifiée avec le hub complet : application de
+  **886 Ko** sur la partition de 1 Mio (§11).
 
 ## 10. Décisions et points ouverts
 
@@ -577,6 +577,10 @@ par le driver retenu, Bluetooth abandonné.
 dans le hub, trop coûteux (≈ 48 Ko gzip, application à ≈ 934 Ko sur
 1 Mio). Il reste documenté en option au §4 et dans SWR057.
 
+Tranché ensuite sur carte (14 décembre 2026, D-26) : profil de bus I²C du
+hub, envoi UD01 immédiat sans rattrapage des lignes périmées et console
+silencieuse. Les mesures sont au §11.
+
 Encore ouverts :
 
 1. **Détail de D-24** : table du §6. Le canal TCP est retenu (U12) ; sa
@@ -586,9 +590,37 @@ Encore ouverts :
    niveau.
 4. **Séquences de la LED** : couleurs, rythmes et priorités du §8.
 5. **WPS** : compatibilité avec la Livebox et en AP+STA.
-6. **Découverte de l’ESP32 par le driver** : aujourd’hui `esp32_host` est
+6. **AGC** : 128 lu en continu sur la carte, soit le maximum en 3,3 V.
+   Cette valeur peut traduire un champ faible ; elle est à vérifier avec
+   plusieurs aimants et entrefers (TST037) avant de régler les seuils du §7.
+7. **Pertes en mode AP** : environ 15 % des trames UD01 perdues quand le PC
+   est client du point d’accès. Le mode station est le mode nominal ;
+   l’AP reste un mode de mise en service.
+8. **Découverte de l’ESP32 par le driver** : aujourd’hui `esp32_host` est
    saisi à la main. Une découverte mDNS ou par diffusion UDP éviterait cette
    étape ; elle n’est pas spécifiée ici.
+
+## 11. Intégration et résultats sur carte
+
+Branche `feature/hub-integration`, essais sur la carte d’Extro le
+14 décembre 2026, profil `hub_real`. Ces résultats sont partiels : ils ne
+remplacent pas les procédures TST032 à TST042.
+
+| Point | Réglage retenu | Résultat mesuré |
+| --- | --- | --- |
+| Bus I²C (profil hub) | 100 kHz, attente 10 ms, durée maximale 5 ms, pull-ups internes. Wi-Fi, lwIP, httpd et DNS épinglés sur le cœur 0 | **0 erreur** I²C en rotation, hub ouvert. L’épinglage seul ne supprimait pas les dépassements |
+| Flux UD01 en station | Tâche `hub_udp` dédiée (cœur 0, priorité 6), réveillée à chaque créneau par l’acquisition. Envoi immédiat des lignes les plus récentes, **2 lignes de retard au plus**, ligne de plus de **50 ms** rejetée et comptée (`ud01_skipped`) | **990/990** trames reçues, âge médian **0,3 ms**, p99 **6,7 ms** |
+| Flux UD01 en point d’accès | Identique | Environ **15 %** de pertes : mode de mise en service seulement |
+| Console série | Niveau de journal WARN (application et bootloader), rapport console désactivé (`CONFIG_BENCH_HUB_CONSOLE_REPORT=n`) | Console **silencieuse** en régime établi |
+| En-têtes HTTP | `CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024`, URI 128 | Plus d’erreur « Header fields are too long » avec les navigateurs courants |
+| Routes | `/api/wifi/try` pour l’essai du portail, `/api/live` à 10 Hz, 404 JSON pour toute route `/api/*` inconnue | Vérifié au navigateur |
+| AGC et MAGNITUDE | Dernière valeur valide conservée quand une lecture échoue ou revient à 0 | AGC stable à **128**, à vérifier (§10) |
+| Taille | Hub complet, ressources gzip embarquées | Application de **886 Ko** sur 1 Mio |
+
+Pourquoi l’envoi immédiat : une trame UD01 sert à SteamVR à l’instant où
+elle arrive. Une ligne retardée de plus de 50 ms décrit un mouvement passé ;
+la rattraper ajouterait de la latence sans information utile. Les compteurs
+`ud01_skipped` et `ud01_send_fail` restent visibles dans `/api/live`.
 
 ## Références
 

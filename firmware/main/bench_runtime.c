@@ -24,6 +24,10 @@
 #include "bench_network_sdk.h"
 #endif /* defined(CONFIG_BENCH_NETWORK) */
 
+#if defined(CONFIG_BENCH_HUB) /* Hub lifecycle also belongs to the existing service task. */
+#include "hub_app.h"
+#endif /* defined(CONFIG_BENCH_HUB) */
+
 #if defined(CONFIG_BENCH_SIMULATED) /* Build only the selected sensor backend. */
 #include "sensor_port_simulated.h"
 #else /* Real bench profile. */
@@ -492,6 +496,9 @@ static void prv_service_task(void* context)
 #endif /* defined(CONFIG_BENCH_SIMULATED) */
             }
 #endif /* defined(CONFIG_BENCH_NETWORK) */
+#if defined(CONFIG_BENCH_HUB) /* Hub startup failure leaves acquisition running. */
+            (void)hub_app_start();
+#endif /* defined(CONFIG_BENCH_HUB) */
         }
 
         /* A console failure drops its record without failing acquisition. */
@@ -501,7 +508,12 @@ static void prv_service_task(void* context)
             if (now_us >= RUNTIME_EMPTY)
             {
                 bench_app_service_heartbeat(app, (uint64_t)now_us);
+#if defined(CONFIG_BENCH_HUB) /* UD01, TC01, LED and button before the console, which can block on the UART. */
+                hub_app_step(app, (uint64_t)now_us);
+#endif /* defined(CONFIG_BENCH_HUB) */
+#if !defined(CONFIG_BENCH_HUB) || defined(CONFIG_BENCH_HUB_CONSOLE_REPORT) /* Hub: silent unless debugging. */
                 (void)bench_console_report(app, (uint64_t)now_us);
+#endif /* !defined(CONFIG_BENCH_HUB) || defined(CONFIG_BENCH_HUB_CONSOLE_REPORT) */
 #if defined(CONFIG_BENCH_NETWORK) /* Consume bounded network work without touching acquisition-owned state. */
                 bench_network_sdk_step((uint64_t)now_us);
 #endif /* defined(CONFIG_BENCH_NETWORK) */

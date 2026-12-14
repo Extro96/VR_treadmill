@@ -109,3 +109,51 @@ foreach(test_kind IN ITEMS component independent)
     target_link_libraries(${test_name} PRIVATE bench_acquisition)
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
+
+set(MAGNET_CHECK_DIR "${BENCH_COMPONENTS_DIR}/magnet_check")
+add_library(magnet_check STATIC "${MAGNET_CHECK_DIR}/magnet_check.c")
+target_include_directories(magnet_check PUBLIC "${MAGNET_CHECK_DIR}/include")
+add_executable(magnet_check_host test_magnet_check.c)
+target_link_libraries(magnet_check_host PRIVATE magnet_check m)
+add_test(NAME magnet_check_host COMMAND magnet_check_host)
+
+add_library(hub_magnet_test STATIC "${BENCH_COMPONENTS_DIR}/hub_features/magnet_test.c")
+target_include_directories(hub_magnet_test PUBLIC "${BENCH_COMPONENTS_DIR}/hub_features/include")
+target_link_libraries(hub_magnet_test PUBLIC magnet_check hub_core)
+add_executable(hub_magnet_test_host test_hub_magnet_test.c)
+target_link_libraries(hub_magnet_test_host PRIVATE hub_magnet_test)
+add_test(NAME hub_magnet_test_host COMMAND hub_magnet_test_host)
+set(HUB_CORE_DIR "${BENCH_COMPONENTS_DIR}/hub_core")
+add_library(hub_core STATIC
+    "${HUB_CORE_DIR}/hub_profile.c"
+    "${HUB_CORE_DIR}/hub_event.c"
+    "${HUB_CORE_DIR}/hub_state.c"
+)
+target_include_directories(hub_core PUBLIC
+    "${HUB_CORE_DIR}/include"
+    "${BENCH_COMPONENTS_DIR}/hub_features/include"
+)
+add_executable(hub_core_component test_hub_core.c)
+target_link_libraries(hub_core_component PRIVATE hub_core)
+add_test(NAME hub_core_component COMMAND hub_core_component)
+
+set(STATUS_INDICATOR_DIR "${BENCH_COMPONENTS_DIR}/status_indicator")
+add_library(status_indicator STATIC
+    "${STATUS_INDICATOR_DIR}/status_indicator.c"
+    "${STATUS_INDICATOR_DIR}/status_indicator_hub.c"
+    "${STATUS_INDICATOR_DIR}/button_fsm_impl.c"
+)
+target_include_directories(status_indicator PUBLIC "${STATUS_INDICATOR_DIR}/include")
+target_link_libraries(status_indicator PUBLIC hub_core)
+add_executable(status_indicator_component test_status_indicator.c)
+target_link_libraries(status_indicator_component PRIVATE status_indicator)
+add_test(NAME status_indicator_component COMMAND status_indicator_component)
+
+add_executable(hub_http_form "${CMAKE_CURRENT_SOURCE_DIR}/../hub/test_hub_form.c"
+    "${BENCH_COMPONENTS_DIR}/hub_features/src/hub_http_form.c")
+target_link_libraries(hub_http_form PRIVATE hub_core)
+add_test(NAME hub_http_form COMMAND hub_http_form)
+
+add_executable(hub_ud01 test_ud01.c "${BENCH_COMPONENTS_DIR}/hub_features/src/ud01.c")
+target_include_directories(hub_ud01 PRIVATE "${BENCH_COMPONENTS_DIR}/hub_features/include")
+add_test(NAME hub_ud01 COMMAND hub_ud01)

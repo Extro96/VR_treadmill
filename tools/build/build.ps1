@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet("firmware", "host")][string]$target,
     [string]$ToolsRoot = "",
     [string]$BuildDirectory = "",
-    [ValidateSet("default", "sensor-diag", "bench_real", "bench_simulated", "network_real", "network_simulated")][string]$Profile = "default"
+    [ValidateSet("default", "sensor-diag", "bench_real", "bench_simulated", "network_real", "network_simulated", "hub_real", "hub_simulated")][string]$Profile = "default"
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,6 +17,8 @@ if ($target -eq "firmware")
         "bench_simulated" = "CONFIG_BENCH_SIMULATED=y"
         "network_real" = "CONFIG_BENCH_REAL=y"
         "network_simulated" = "CONFIG_BENCH_SIMULATED=y"
+        "hub_real" = "CONFIG_BENCH_REAL=y"
+        "hub_simulated" = "CONFIG_BENCH_SIMULATED=y"
     }
     $default_build = if ($Profile -eq "default") { "build-esp32-idf611" } else { "build-esp32-$Profile" }
     $build_directory = if ($BuildDirectory -eq "") { "$repo_root/work/$default_build" } else { $BuildDirectory }
@@ -28,6 +30,7 @@ if ($target -eq "firmware")
         $defaults += "$repo_root/firmware/profiles/$Profile.defaults"
     }
     $network_profile = $Profile -in @("network_real", "network_simulated")
+    $hub_profile = $Profile -in @("hub_real", "hub_simulated")
     $local_wifi = "$repo_root/firmware/profiles/wifi.local.defaults"
     if ($network_profile -and (Test-Path -LiteralPath $local_wifi -PathType Leaf))
     {
@@ -54,7 +57,7 @@ if ($target -eq "firmware")
             "CONFIG_ESP_CONSOLE_UART_DEFAULT=y",
             "CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200"
         )
-        if ($Profile -in @("bench_real", "bench_simulated", "network_real", "network_simulated"))
+        if ($Profile -in @("bench_real", "bench_simulated", "network_real", "network_simulated", "hub_real", "hub_simulated"))
         {
             $required += "CONFIG_FREERTOS_NUMBER_OF_CORES=2"
         }
@@ -73,10 +76,24 @@ if ($target -eq "firmware")
             }
         }
 
+        if ($hub_profile)
+        {
+            # Network work stays on core 0, away from the I2C owner on core 1.
+            $required += @("CONFIG_BENCH_HUB=y", "CONFIG_LWIP_MAX_SOCKETS=10",
+                "CONFIG_ESP_WIFI_SOFTAP_SUPPORT=y", "CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y",
+                "CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y",
+                "CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024", "CONFIG_HTTPD_MAX_URI_LEN=128")
+            if ($config -contains "CONFIG_ESP_WIFI_NVS_ENABLED=y")
+            {
+                throw "sdkconfig enables Wi-Fi NVS storage; the hub stores credentials itself. Use a fresh -BuildDirectory."
+            }
+        }
+
         if (($enabled -join "") -ne $symbols[$Profile] -or ($Profile -ne "default" -and
             (@($required | Where-Object { $_ -notin $config }).Count -ne 0 -or
              $config -contains "CONFIG_SPIRAM=y")) -or
-             (!$network_profile -and $config -contains "CONFIG_BENCH_NETWORK=y"))
+             (!$network_profile -and $config -contains "CONFIG_BENCH_NETWORK=y") -or
+             (!$hub_profile -and $config -contains "CONFIG_BENCH_HUB=y"))
         {
             throw "sdkconfig does not match firmware profile '$Profile'. Use a fresh -BuildDirectory."
         }
@@ -87,6 +104,18 @@ if ($target -eq "firmware")
         Confirm-FirmwareProfile
     }
     $env:PYTHONDONTWRITEBYTECODE = "1"
+    if (-not $env:ESP_IDF_VERSION)
+    {
+        # idf.py needs ESP_IDF_VERSION ("major.minor") outside the export scripts.
+        $version_cmake = Get-Content -LiteralPath "$env:IDF_PATH/tools/cmake/version.cmake" -Raw
+        $major = [regex]::Match($version_cmake, 'IDF_VERSION_MAJOR\s+(\d+)').Groups[1].Value
+        $minor = [regex]::Match($version_cmake, 'IDF_VERSION_MINOR\s+(\d+)').Groups[1].Value
+        if (-not $major -or -not $minor)
+        {
+            throw "Cannot read the ESP-IDF version from $env:IDF_PATH/tools/cmake/version.cmake."
+        }
+        $env:ESP_IDF_VERSION = "$major.$minor"
+    }
     & "$PSScriptRoot/capture-versions.ps1" -FirmwareOnly
     $idf_python = Join-Path $env:IDF_PYTHON_ENV_PATH "Scripts/python.exe"
     & $idf_python "$env:IDF_PATH/tools/idf.py" --no-ccache -C "$repo_root/firmware" -B $build_directory -D "SDKCONFIG=$sdkconfig" -D "SDKCONFIG_DEFAULTS=$($defaults -join ';')" -D "IDF_TARGET=esp32" build

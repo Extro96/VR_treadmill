@@ -422,3 +422,25 @@ Restent ouverts : délais de repli, broches et modèle de la LED et du
 bouton, séquences de la LED, compatibilité WPS avec la box. Rien n’est
 implémenté par cette décision.
 
+## D-26 — Hub intégré : bus I²C, envoi UD01 et console, validés sur carte
+
+**Autorité utilisateur, 14 décembre 2026** : essais d’Extro sur la carte avec
+la branche `feature/hub-integration` ; envoi « à créneau » plutôt qu’en
+rattrapage, console silencieuse et fusion demandés par Extro.
+
+- **Bus I²C du profil hub** : 100 kHz, attente 10 ms, durée maximale 5 ms,
+  pull-ups internes ; Wi-Fi, lwIP, httpd et DNS sur le cœur 0. Mesure :
+  0 erreur I²C en rotation avec le hub ouvert.
+- **Envoi UD01** : tâche dédiée réveillée à chaque créneau, envoi immédiat,
+  2 lignes de retard au plus, ligne de plus de 50 ms rejetée et comptée.
+  Mesure en station : 990/990 trames, âge médian 0,3 ms, p99 6,7 ms. En
+  point d’accès : environ 15 % de pertes, accepté pour la mise en service.
+- **Console silencieuse** : journal au niveau WARN et rapport console
+  désactivé par défaut dans les profils hub.
+- **HTTP** : en-têtes jusqu’à 1024 octets.
+- **Taille** : application de 886 Ko sur 1 Mio, sans changer la table de
+  partitions. Le scan de QR code reste écarté (SWR057).
+
+Restent ouverts : AGC lu à 128 (maximum en 3,3 V) à vérifier avec plusieurs
+aimants (TST037), canal TCP TC01 non mesuré (TST038), procédures TST032 à
+TST042 non exécutées en entier. Détail : `hub-configuration.md` §11.

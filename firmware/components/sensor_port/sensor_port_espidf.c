@@ -157,7 +157,7 @@ static int32_t prv_open(void* backend, const bench_config_t* config, sensor_port
         .trans_queue_depth = SENSOR_PORT_SYNC_QUEUE_DEPTH,
         .flags =
             {
-                .enable_internal_pullup = FALSE,
+                .enable_internal_pullup = SENSOR_PORT_INTERNAL_PULLUP,
                 .allow_pd = FALSE,
             },
     };

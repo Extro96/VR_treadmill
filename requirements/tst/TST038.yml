@@ -23,4 +23,4 @@ status: specifie_non_execute
 text: |
   Vecteurs binaires PROF et PACK valides et invalides (taille, signature, CRC, session, génération). Client d’une autre adresse que l’abonné : refusé. Coupure réseau, expiration de US01, redémarrage de l’ESP32 (nouveau boot_id) et redémarrage de SteamVR : reconnexion et réception du profil courant sans action. Écriture du profil pendant une connexion établie : PROF reçu et acquitté. Firmware sans port 8083 : le driver garde ses valeurs locales. Condition U11 : avec et sans connexion TCP établie, et pendant 100 changements de profil, comparer le débit et les intervalles UDP (99 trames/s, intervalle maximal), les compteurs et durées I²C, la mémoire libre minimale et le plus grand bloc ; aucune dégradation mesurable n’est admise sans décision de l’utilisateur.
 verification: |
-  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.
+  Méthode spécifiée ; canal TC01 non exécuté. Référence UDP sans TCP mesurée en station, essai partiel sur carte le 14 décembre 2026 (hub-configuration.md §11, D-26) : 990/990 trames, âge médian 0,3 ms, p99 6,7 ms, 0 erreur I²C.

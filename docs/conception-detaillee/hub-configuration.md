@@ -133,6 +133,7 @@ rien installer :
 | --- | --- | --- | --- |
 | Portail captif (§2, §3) | Rejoindre `TreadmillVR-XXXX`, la page s’ouvre, choisir le réseau, saisir le mot de passe | Aucune : navigateur et réglages Wi-Fi du téléphone | **Chemin principal**, toujours présent |
 | WPS bouton-poussoir (`esp_wifi_wps`, PBC) | Appuyer sur le bouton WPS de la box puis appuyer brièvement sur le bouton du tapis : aucune saisie | Aucune | **Retenu en complément** : c’est le seul chemin sans saisie du mot de passe |
+| Scan d’un QR code Wi-Fi dans le hub (photo) | Bouton du hub, photo du QR code de la box, SSID et mot de passe préremplis | Aucune : navigateur | **Optionnel, non retenu** : trop coûteux pour le moment (≈ 48 Ko gzip), voir ci-dessous et SWR057 |
 | Wi-Fi Easy Connect (DPP) | Scanner un QR code depuis les réglages Wi-Fi d’Android | Aucune sur Android, non pris en charge par iOS | Écarté pour l’instant : pas d’iOS, QR à imprimer par appareil |
 | Provisionnement BLE Espressif | Application *ESP BLE Provisioning* | Oui, tierce | Écarté (U10) |
 | SmartConfig / ESP-Touch | Application ESP-Touch | Oui, tierce ; v1 non chiffré | Écarté |
@@ -157,6 +158,36 @@ Conclusion : sans application, le Bluetooth ne couvre pas l’iPhone. Il
 coûte une partition plus grande, environ 90 Ko de RAM pendant la mise en
 service et un client à développer, pour un bénéfice limité à Android et
 aux PC. Le portail captif et le WPS restent recommandés.
+
+### Scan d’un QR code Wi-Fi dans le hub (optionnel, non retenu)
+
+> **Note** : fonction étudiée et prototypée le 14 décembre 2026 (commit
+> f3f7195, annulé), puis écartée par Extro car **trop coûteuse pour le
+> moment** : environ 48 Ko gzip, soit une application portée d’environ
+> 886 à 934 Ko sur une partition de 1 Mio. Elle reste une option si la
+> partition d’application est agrandie. Exigence non normative : SWR057.
+
+- **Besoin** : préremplir le SSID et le mot de passe en photographiant le
+  QR code Wi-Fi de la box (au dos de la box, ou partagé par un autre
+  téléphone), au lieu de les saisir.
+- **Format** : texte en clair `WIFI:T:<WPA|WEP|nopass>;S:<ssid>;P:<mot de passe>;H:<true|false>;;`,
+  champs dans un ordre quelconque, valeurs éventuellement entre guillemets,
+  échappements `\;` `\:` `\,` `\\` `\"`. Un QR code Wi-Fi vaut donc le mot de passe lui-même.
+- **Caméra** : le flux vidéo en direct (`getUserMedia`) exige HTTPS ; le hub
+  est en HTTP sur 192.168.4.1 et la mini-fenêtre du portail captif le
+  bloque souvent. On utilise donc un champ fichier
+  `<input type="file" accept="image/*" capture="environment">`, qui ouvre
+  l’appareil photo sur Android comme sur iPhone.
+- **Décodage** : image réduite à 1024 px de côté (puis 640 px en second
+  essai) pour la mémoire du téléphone ; `BarcodeDetector` quand le
+  navigateur l’offre (Chrome Android, 0 Ko), sinon jsQR 1.4.0
+  (Apache 2.0, minifié : 130 Ko, **≈ 47,7 Ko gzip**) embarqué et servi en
+  `/qr.js`, chargé seulement au premier scan et mis en cache.
+- **Sécurité et ergonomie** : les champs sont seulement préremplis,
+  l’utilisateur clique toujours sur « Essayer » ; messages distincts pour
+  « aucun QR code lisible » et « QR code non Wi-Fi ».
+- **Variante sans coût** : `BarcodeDetector` seul, sans jsQR : 0 Ko, mais
+  ni iPhone ni Firefox.
 
 ### WPS bouton-poussoir
 
@@ -524,8 +555,8 @@ propositions à valider sur le montage réel.
   du test aimant, trame LED et profils sont statiques. Les composants SDK
   ajoutés (NVS, AP, DHCP serveur, balayage, WPS, RMT, sockets TCP, mDNS si
   retenu) sont inventoriés et qualifiés
-  comme les autres. La taille de l’application (1 Mio) doit être revérifiée
-  avec le hub complet.
+  comme les autres. Taille revérifiée avec le hub complet : application de
+  **886 Ko** sur la partition de 1 Mio (§11).
 
 ## 10. Décisions et points ouverts
 
@@ -542,6 +573,14 @@ Tranché par Extro le 14 décembre 2026 (U10) :
 Tranché ensuite (U12, D-25) : AS5600 en 3,3 V conservé, canal TCP ouvert
 par le driver retenu, Bluetooth abandonné.
 
+Écarté pour le moment (14 décembre 2026) : le **scan d’un QR code Wi-Fi**
+dans le hub, trop coûteux (≈ 48 Ko gzip, application à ≈ 934 Ko sur
+1 Mio). Il reste documenté en option au §4 et dans SWR057.
+
+Tranché ensuite sur carte (14 décembre 2026, D-26) : profil de bus I²C du
+hub, envoi UD01 immédiat sans rattrapage des lignes périmées et console
+silencieuse. Les mesures sont au §11.
+
 Encore ouverts :
 
 1. **Détail de D-24** : table du §6. Le canal TCP est retenu (U12) ; sa
@@ -551,9 +590,37 @@ Encore ouverts :
    niveau.
 4. **Séquences de la LED** : couleurs, rythmes et priorités du §8.
 5. **WPS** : compatibilité avec la Livebox et en AP+STA.
-6. **Découverte de l’ESP32 par le driver** : aujourd’hui `esp32_host` est
+6. **AGC** : 128 lu en continu sur la carte, soit le maximum en 3,3 V.
+   Cette valeur peut traduire un champ faible ; elle est à vérifier avec
+   plusieurs aimants et entrefers (TST037) avant de régler les seuils du §7.
+7. **Pertes en mode AP** : environ 15 % des trames UD01 perdues quand le PC
+   est client du point d’accès. Le mode station est le mode nominal ;
+   l’AP reste un mode de mise en service.
+8. **Découverte de l’ESP32 par le driver** : aujourd’hui `esp32_host` est
    saisi à la main. Une découverte mDNS ou par diffusion UDP éviterait cette
    étape ; elle n’est pas spécifiée ici.
+
+## 11. Intégration et résultats sur carte
+
+Branche `feature/hub-integration`, essais sur la carte d’Extro le
+14 décembre 2026, profil `hub_real`. Ces résultats sont partiels : ils ne
+remplacent pas les procédures TST032 à TST042.
+
+| Point | Réglage retenu | Résultat mesuré |
+| --- | --- | --- |
+| Bus I²C (profil hub) | 100 kHz, attente 10 ms, durée maximale 5 ms, pull-ups internes. Wi-Fi, lwIP, httpd et DNS épinglés sur le cœur 0 | **0 erreur** I²C en rotation, hub ouvert. L’épinglage seul ne supprimait pas les dépassements |
+| Flux UD01 en station | Tâche `hub_udp` dédiée (cœur 0, priorité 6), réveillée à chaque créneau par l’acquisition. Envoi immédiat des lignes les plus récentes, **2 lignes de retard au plus**, ligne de plus de **50 ms** rejetée et comptée (`ud01_skipped`) | **990/990** trames reçues, âge médian **0,3 ms**, p99 **6,7 ms** |
+| Flux UD01 en point d’accès | Identique | Environ **15 %** de pertes : mode de mise en service seulement |
+| Console série | Niveau de journal WARN (application et bootloader), rapport console désactivé (`CONFIG_BENCH_HUB_CONSOLE_REPORT=n`) | Console **silencieuse** en régime établi |
+| En-têtes HTTP | `CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024`, URI 128 | Plus d’erreur « Header fields are too long » avec les navigateurs courants |
+| Routes | `/api/wifi/try` pour l’essai du portail, `/api/live` à 10 Hz, 404 JSON pour toute route `/api/*` inconnue | Vérifié au navigateur |
+| AGC et MAGNITUDE | Dernière valeur valide conservée quand une lecture échoue ou revient à 0 | AGC stable à **128**, à vérifier (§10) |
+| Taille | Hub complet, ressources gzip embarquées | Application de **886 Ko** sur 1 Mio |
+
+Pourquoi l’envoi immédiat : une trame UD01 sert à SteamVR à l’instant où
+elle arrive. Une ligne retardée de plus de 50 ms décrit un mouvement passé ;
+la rattraper ajouterait de la latence sans information utile. Les compteurs
+`ud01_skipped` et `ud01_send_fail` restent visibles dans `/api/live`.
 
 ## Références
 

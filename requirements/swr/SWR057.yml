@@ -1,0 +1,24 @@
+active: true
+authority: utilisateur
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Option non retenue : lecture d’un QR code Wi-Fi dans le hub
+level: 1.56
+links: []
+normative: false
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  REQ029 (option non retenue, non liée) ; demande d’Extro du 14 décembre 2026, puis refus le même jour : « trop coûteux pour le moment » ; docs/conception-detaillee/hub-configuration.md §4 ; prototype f3f7195, annulé par son revert sur feature/hub-integration
+status: option_non_retenue
+text: |
+  Option documentée, non implémentée : trop coûteuse pour le moment (environ 48 Ko gzip, application portée d’environ 886 à 934 Ko sur une partition de 1 Mio). Si elle est reprise, l’onglet Wi-Fi du hub propose « Scanner un QR code Wi-Fi » : un champ fichier `accept="image/*" capture="environment"` ouvre l’appareil photo (le flux caméra en direct, getUserMedia, exige HTTPS et le hub est servi en HTTP). La photo est réduite à 1024 px, puis 640 px, et décodée par BarcodeDetector quand le navigateur l’offre (Chrome Android), sinon par jsQR (Apache 2.0) embarqué et chargé seulement au premier scan. Le texte `WIFI:T:<type>;S:<ssid>;P:<mot de passe>;H:<true|false>;;` est analysé avec ses échappements `\;` `\:` `\,` `\\` `\"` ; le SSID et le mot de passe sont seulement préremplis, jamais soumis automatiquement. Variante sans coût mémoire : BarcodeDetector seul, sans iPhone ni Firefox.
+verification: |
+  Aucune : option non retenue. Le prototype annulé validait 12 cas d’analyse et un décodage de bout en bout dans un navigateur sans BarcodeDetector.

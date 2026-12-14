@@ -1,2 +1,5 @@
 CONFIG_IDF_TARGET="esp32"
 CONFIG_APP_REPRODUCIBLE_BUILD=y
+
+# TC01 configuration channel (SWR049): listener + client on top of the bench sockets.
+CONFIG_LWIP_MAX_SOCKETS=10

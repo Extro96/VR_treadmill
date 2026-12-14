@@ -20,8 +20,8 @@ ref: ''
 reviewed: null
 source: |
   docs/conception-detaillee/hub-configuration.md ; méthode de qualification à réaliser
-status: specifie_non_execute
+status: execute_partiellement
 text: |
   Chaque route : type MIME, schéma, taille maximale, octets reçus complets. Corps de 513 octets : 413. Champ hors bornes : refus nommé et aucune écriture. Origin étranger : refus. Mot de passe absent de toutes les réponses. Rechargements en série et client lent pendant une rotation : compteurs d’acquisition comparés à la référence sans hub.
 verification: |
-  Méthode spécifiée, non exécutée ; aucun essai matériel/runtime revendiqué.
+  essai partiel sur carte le 14 décembre 2026 (hub-configuration.md §11, D-26) : 886 Ko, en-têtes de 1024 octets acceptés, 404 JSON pour /api/* inconnue, rechargements pendant une rotation sans erreur I²C. Limites de corps, Origin et schémas non exécutés.

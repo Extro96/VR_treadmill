@@ -25,3 +25,8 @@ CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
 # Pins are not fixed yet in the board contract: set them with menuconfig.
 CONFIG_TVR_STATUS_LED_ENABLE=n
 CONFIG_TVR_STATUS_BUTTON_ENABLE=n
+# Silent console in normal use: warnings and errors only, no periodic
+# report (CONFIG_BENCH_HUB_CONSOLE_REPORT=y to debug).
+CONFIG_BENCH_HUB_CONSOLE_REPORT=n
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y

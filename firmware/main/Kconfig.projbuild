@@ -39,6 +39,14 @@ menu "Treadmill bench"
             Replaces the bounded station diagnostics: Wi-Fi comes from the
             setup AP / WPS / stored credentials and the hub serves port 80.
 
+    config BENCH_HUB_CONSOLE_REPORT
+        bool "Periodic diagnostic report on the serial console (debug)"
+        depends on BENCH_HUB
+        default n
+        help
+            Off in normal use: the hub console stays silent and only
+            warnings and errors are logged. Turn on to debug acquisition.
+
     config BENCH_WIFI_SSID
         string "Local station SSID"
         depends on BENCH_NETWORK

@@ -511,7 +511,9 @@ static void prv_service_task(void* context)
 #if defined(CONFIG_BENCH_HUB) /* UD01, TC01, LED and button before the console, which can block on the UART. */
                 hub_app_step(app, (uint64_t)now_us);
 #endif /* defined(CONFIG_BENCH_HUB) */
+#if !defined(CONFIG_BENCH_HUB) || defined(CONFIG_BENCH_HUB_CONSOLE_REPORT) /* Hub: silent unless debugging. */
                 (void)bench_console_report(app, (uint64_t)now_us);
+#endif /* !defined(CONFIG_BENCH_HUB) || defined(CONFIG_BENCH_HUB_CONSOLE_REPORT) */
 #if defined(CONFIG_BENCH_NETWORK) /* Consume bounded network work without touching acquisition-owned state. */
                 bench_network_sdk_step((uint64_t)now_us);
 #endif /* defined(CONFIG_BENCH_NETWORK) */

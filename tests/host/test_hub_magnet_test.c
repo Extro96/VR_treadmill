@@ -29,6 +29,17 @@ int main(void)
     magnet_check_result_t r;
     magnet_test_last_result(&r);
     CHECK(r.advice == MAGNET_ADVICE_MOVE_CLOSER);
+    {
+        char buf[512];
+        int n = magnet_test_live_json(buf, sizeof(buf));
+        CHECK(n > 0 && (size_t)n == strlen(buf));
+        CHECK(strstr(buf, "\"running\":false") != NULL);
+        CHECK(strstr(buf, "\"live\":{\"agc\":120,") != NULL);
+        CHECK(strstr(buf, "\"magnitude\":700") != NULL);
+        CHECK(strstr(buf, "\"verdict\":") != NULL);
+        CHECK(buf[n - 1] == '}');
+        CHECK(magnet_test_live_json(buf, 40) == -1);
+    }
     if (!f) puts("hub magnet_test: OK");
     return f != 0;
 }

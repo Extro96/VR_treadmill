@@ -39,7 +39,7 @@ void si_apply_hub_flags(si_led_t *led, uint32_t f, uint32_t now)
     si_led_set(led, SI_STATE_SENSOR_FAULT, f & HUB_FLAG_SENSOR_FAULT, now);
     si_led_set(led, SI_STATE_MAGNET_FAULT, f & HUB_FLAG_MAGNET_FAULT, now);
     si_led_set(led, SI_STATE_BOOT, !(f & HUB_FLAG_BOOTED), now);
-    si_led_set(led, SI_STATE_MAGNET_TEST, f & HUB_FLAG_MAGNET_TEST, now);
+    /* Magnet test progress is shown live in the hub page, not on the LED. */
     if (!(f & HUB_FLAG_TRIAL_FAILED)) si_led_set(led, SI_STATE_CRED_FAILED, false, now);
     else if (!(led->active & (1u << SI_STATE_CRED_FAILED)) && led->since_ms[SI_STATE_CRED_FAILED] == 0)
         si_led_set(led, SI_STATE_CRED_FAILED, true, now ? now : 1);

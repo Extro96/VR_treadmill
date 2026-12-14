@@ -281,6 +281,16 @@ static esp_err_t prv_system_get(httpd_req_t* req)
     return prv_json(req, "200 OK", body);
 }
 
+static esp_err_t prv_magnet_get(httpd_req_t* req)
+{
+    char buf[512];
+    if (magnet_test_live_json(buf, sizeof(buf)) < 0)
+    {
+        return prv_json(req, "500 Internal Server Error", "{\"error\":\"magnet\"}");
+    }
+    return prv_json(req, "200 OK", buf);
+}
+
 static esp_err_t prv_driver_get(httpd_req_t* req)
 {
     return prv_json(req, "200 OK",
@@ -298,6 +308,7 @@ int hub_http_start(void)
         {.uri = "/api/wifi", .method = HTTP_GET, .handler = prv_wifi_get},
         {.uri = "/api/wifi/connect", .method = HTTP_POST, .handler = prv_wifi_connect},
         {.uri = "/api/wifi/forget", .method = HTTP_POST, .handler = prv_action},
+        {.uri = "/api/magnet", .method = HTTP_GET, .handler = prv_magnet_get},
         {.uri = "/api/magnet/start", .method = HTTP_POST, .handler = prv_action},
         {.uri = "/api/system", .method = HTTP_GET, .handler = prv_system_get},
         {.uri = "/api/system/reboot", .method = HTTP_POST, .handler = prv_action},

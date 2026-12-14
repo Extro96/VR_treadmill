@@ -76,7 +76,7 @@ static void test_state_and_events(void)
     CHECK(hub_state_compute(sta | HUB_FLAG_DRIVER | HUB_FLAG_MOVING | HUB_FLAG_PROFILE_PENDING)
           == HUB_STATE_PROFILE_PENDING);
     CHECK(hub_state_compute(sta | HUB_FLAG_MOVING | HUB_FLAG_MAGNET_FAULT) == HUB_STATE_MAGNET_FAULT);
-    CHECK(hub_state_compute(sta | HUB_FLAG_MAGNET_TEST) == HUB_STATE_MAGNET_TEST);
+    CHECK(hub_state_compute(sta | HUB_FLAG_MAGNET_TEST) == HUB_STATE_STA_CONNECTED);
     CHECK(hub_state_compute(HUB_FLAG_BOOTED | HUB_FLAG_AP_ACTIVE | HUB_FLAG_CREDENTIAL_TRIAL)
           == HUB_STATE_CREDENTIAL_TRIAL);
     CHECK(hub_state_compute(HUB_FLAG_BOOTED | HUB_FLAG_TRIAL_FAILED | HUB_FLAG_WPS_ACTIVE)

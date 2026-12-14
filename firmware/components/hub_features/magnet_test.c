@@ -37,9 +37,13 @@ const char *magnet_test_verdict_name(hub_magnet_verdict_t verdict)
     return "unknown";
 }
 
+#include <stdio.h>
+
 #include "hub_event.h"
 
 static magnet_check_t s_check;
+static magnet_check_sample_t s_live;
+static bool s_has_live;
 static bool s_running;
 static bool s_has_result;
 
@@ -80,7 +84,13 @@ bool magnet_test_running(void)
 
 void magnet_test_on_sample(const magnet_check_sample_t *sample)
 {
-    if (!s_running || sample == NULL) {
+    if (sample == NULL) {
+        return;
+    }
+    /* Live values for the hub page, refreshed even outside a test. */
+    s_live = *sample;
+    s_has_live = true;
+    if (!s_running) {
         return;
     }
     if (magnet_check_feed(&s_check, sample)) {
@@ -99,4 +109,40 @@ void magnet_test_last_result(magnet_check_result_t *out)
         s_has_result = true;
     }
     magnet_check_result(&s_check, out);
+}
+
+int magnet_test_live_json(char *buf, size_t len)
+{
+    magnet_check_result_t r;
+    magnet_check_sample_t live = s_live; /* display only: a torn read is harmless */
+    int head;
+    int body;
+    if (buf == NULL || len == 0u) {
+        return -1;
+    }
+    magnet_test_last_result(&r);
+    if (s_has_live) {
+        head = snprintf(buf, len,
+                        "{\"schema\":\"magnet/1\",\"running\":%s,\"target_revolutions\":%u,"
+                        "\"live\":{\"agc\":%u,\"agc_max\":%u,\"magnitude\":%u,\"magnet_detected\":%s},"
+                        "\"result\":",
+                        s_running ? "true" : "false", (unsigned)s_check.cfg.revolutions,
+                        (unsigned)live.agc, (unsigned)s_check.cfg.agc_max, (unsigned)live.magnitude,
+                        live.magnet_detected ? "true" : "false");
+    } else {
+        head = snprintf(buf, len,
+                        "{\"schema\":\"magnet/1\",\"running\":%s,\"target_revolutions\":%u,"
+                        "\"live\":null,\"result\":",
+                        s_running ? "true" : "false", (unsigned)s_check.cfg.revolutions);
+    }
+    if (head < 0 || (size_t)head >= len) {
+        return -1;
+    }
+    body = magnet_check_to_json(&r, buf + head, len - (size_t)head);
+    if (body < 0 || (size_t)(head + body + 2) > len) {
+        return -1;
+    }
+    buf[head + body] = '}';
+    buf[head + body + 1] = '\0';
+    return head + body + 1;
 }

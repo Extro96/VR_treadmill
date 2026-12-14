@@ -13,10 +13,9 @@ extern "C" {
 #endif
 
 /* The 18 LED/hub states of conception hub-configuration.md section 8,
- * ordered by display priority (first = highest). Exception: the magnet test
- * is placed just under the faults and boot, not last as in the table,
- * because a network state (priority 6/7) is always present while the hub
- * runs the test and would otherwise hide it. */
+ * ordered by display priority (first = highest). HUB_STATE_MAGNET_TEST is
+ * kept for the API but never computed: the magnet test is shown live in the
+ * hub page (Aimant tab), not on the LED. */
 typedef enum {
     HUB_STATE_FATAL = 0,            /* 1: NVS unreadable, unrecoverable SDK error */
     HUB_STATE_RESET_COUNTDOWN,      /* 2: button held 3..10 s */
@@ -24,7 +23,7 @@ typedef enum {
     HUB_STATE_SENSOR_FAULT,         /* 3: sensor absent / repeated I2C error */
     HUB_STATE_MAGNET_FAULT,         /* 4: magnet absent, too weak or too strong */
     HUB_STATE_BOOT,                 /* 5: until first network state */
-    HUB_STATE_MAGNET_TEST,          /* 8 in the table, see above */
+    HUB_STATE_MAGNET_TEST,          /* never computed, see above */
     HUB_STATE_TRIAL_FAILED,         /* 6: credential trial or WPS failed (transient) */
     HUB_STATE_TRIAL_OK,             /* 6: credential trial succeeded (transient) */
     HUB_STATE_CREDENTIAL_TRIAL,     /* 6: trying credentials */

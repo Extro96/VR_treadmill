@@ -23,7 +23,6 @@ hub_state_t hub_state_compute(uint32_t f)
         uint32_t flag;
         hub_state_t state;
     } setup[] = {
-        { HUB_FLAG_MAGNET_TEST, HUB_STATE_MAGNET_TEST },
         { HUB_FLAG_TRIAL_FAILED, HUB_STATE_TRIAL_FAILED },
         { HUB_FLAG_TRIAL_OK, HUB_STATE_TRIAL_OK },
         { HUB_FLAG_CREDENTIAL_TRIAL, HUB_STATE_CREDENTIAL_TRIAL },

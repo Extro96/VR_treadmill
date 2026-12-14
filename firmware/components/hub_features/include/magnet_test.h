@@ -2,6 +2,7 @@
 #ifndef MAGNET_TEST_H
 #define MAGNET_TEST_H
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "magnet_check.h"
 #ifdef __cplusplus
@@ -34,6 +35,10 @@ bool magnet_test_running(void);
 /* Latest (or in-progress) result; JSON via magnet_check_to_json(). */
 void magnet_test_last_result(magnet_check_result_t *out);
 hub_magnet_verdict_t magnet_test_to_hub_verdict(magnet_verdict_t v);
+/* Live view for GET /api/magnet, polled by the hub page: last AGC/MAGNITUDE
+ * sample (updated even outside a test), test progress and verdict.
+ * Returns the length written, or -1 if buf is too small (512 B is enough). */
+int magnet_test_live_json(char *buf, size_t len);
 #ifdef __cplusplus
 }
 #endif

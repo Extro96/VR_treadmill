@@ -1,0 +1,45 @@
+menu "Treadmill VR - LED d'etat et bouton"
+
+    config TVR_STATUS_LED_ENABLE
+        bool "Activer la LED RGB adressable d'etat"
+        default n
+        help
+            Broche et modele non encore fixes dans le contrat materiel (hub §8, point ouvert 3).
+
+    config TVR_STATUS_LED_GPIO
+        int "GPIO de donnee de la LED"
+        depends on TVR_STATUS_LED_ENABLE
+        range -1 48
+        default -1
+        help
+            -1 = non defini. A fixer dans le contrat materiel de la carte.
+
+    choice TVR_STATUS_LED_MODEL
+        prompt "Modele de LED"
+        depends on TVR_STATUS_LED_ENABLE
+        default TVR_STATUS_LED_WS2812B
+        config TVR_STATUS_LED_WS2812B
+            bool "WS2812B (ordre GRB)"
+        config TVR_STATUS_LED_SK6812
+            bool "SK6812 (ordre GRB)"
+    endchoice
+
+    config TVR_STATUS_LED_BRIGHTNESS_PCT
+        int "Luminosite par defaut (%)"
+        depends on TVR_STATUS_LED_ENABLE
+        range 0 100
+        default 25
+
+    config TVR_STATUS_BUTTON_ENABLE
+        bool "Activer le bouton WPS / retour en point d'acces"
+        default n
+
+    config TVR_STATUS_BUTTON_GPIO
+        int "GPIO du bouton (vers la masse, pull-up interne)"
+        depends on TVR_STATUS_BUTTON_ENABLE
+        range -1 48
+        default -1
+        help
+            -1 = non defini. GPIO0 (BOOT) possible si appuye seulement apres le demarrage.
+
+endmenu

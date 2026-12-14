@@ -1,0 +1,71 @@
+// Interposition on vr::IVRDriverInput inside vrserver (D-22) and the injector's own cadence.
+//
+// install() patches the CreateScalarComponent and UpdateScalarComponent slots of every distinct
+// IVRDriverInput vtable it is given (one per interface version returned by the runtime). From
+// then on:
+//   * CreateScalarComponent of ANY driver is forwarded, then recorded by the StickInjector;
+//   * UpdateScalarComponent of ANY driver is forwarded; for a target stick axis the value is
+//     replaced by clamp(physical + injection, -1, 1), injection being computed at that instant.
+// tick() is called by the driver's republish thread at its own cadence (republish_hz).
+//
+// Locks: one mutex guards the StickInjector. It is never held while calling SteamVR (the
+// original functions, the property reader, the logger), so a SteamVR-internal lock can never
+// be acquired in the opposite order. Consequence, bounded and documented: a republish racing a
+// physical update from the controller's own thread can reorder the two writes; the next tick
+// (one period later) writes the up-to-date sum again.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "openvr_driver.h"
+#include "treadmill_driver/stick_injector.hpp"
+
+namespace treadmill_driver {
+
+// Injection (stick units) to apply right now. Must be cheap, non-blocking beyond a bounded
+// mutex, callable from any thread, and return 0 whenever a stop is requested.
+using InjectionSource = double (*)(void* context) noexcept;
+// Role of a property container (Prop_ControllerRoleHint_Int32). Called outside every lock.
+using RoleResolver = HandRole (*)(void* context, vr::PropertyContainerHandle_t container) noexcept;
+// Diagnostic line (component creation, role binding). Called outside every lock.
+using LogSink = void (*)(void* context, const char* line) noexcept;
+
+struct InputHookCallbacks {
+    InjectionSource injection = nullptr;
+    void* injection_context = nullptr;
+    RoleResolver role = nullptr;
+    void* role_context = nullptr;
+    LogSink log = nullptr;
+    void* log_context = nullptr;
+    bool log_components = true;
+};
+
+struct InputHookStats {
+    InjectorStats injector{};
+    std::uint32_t vtables_patched = 0;
+    std::uint64_t republish_errors = 0; // original UpdateScalarComponent returned an error
+};
+
+// Slots of IVRDriverInput, identical in versions _001 to _005 of the interface.
+constexpr std::size_t kCreateScalarSlot = 2;
+constexpr std::size_t kUpdateScalarSlot = 3;
+
+// Configures the injector and stores the callbacks. Call before install().
+void input_hook_configure(const InjectorConfig& config, const InputHookCallbacks& callbacks) noexcept;
+
+// Patches the vtables of the given interface objects (null entries and duplicates skipped).
+// Returns the number of vtables patched by this call.
+std::uint32_t input_hook_install(vr::IVRDriverInput* const* interfaces, std::size_t count) noexcept;
+
+// Republish cadence: resolves pending roles, then republishes through the original functions.
+void input_hook_tick() noexcept;
+
+// Shutdown: bare physical values back on every target, vtables restored, then waits (bounded
+// by timeout_us) for hook calls already in flight. Returns false if a slot could not be
+// restored or calls were still in flight: the DLL must then not be unloaded safely.
+bool input_hook_uninstall(std::uint32_t timeout_us) noexcept;
+
+InputHookStats input_hook_stats() noexcept;
+
+} // namespace treadmill_driver

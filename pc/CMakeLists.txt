@@ -9,6 +9,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 set(CMAKE_CXX_EXTENSIONS NO)
 
+# MSVC: static C/C++ runtime, so the SteamVR driver DLL needs no redistributable in vrserver.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     add_compile_options(-Wall -Wextra -Werror -pedantic)
 elseif(MSVC)
@@ -33,3 +36,4 @@ target_include_directories(treadmill_rotation_core PUBLIC
 add_subdirectory(core)
 add_subdirectory(tools/treadmill_monitor)
 add_subdirectory(tests)
+add_subdirectory(steamvr_driver)

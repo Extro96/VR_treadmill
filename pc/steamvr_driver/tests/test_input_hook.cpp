@@ -1,0 +1,231 @@
+// Hook layer end to end, without SteamVR: a fake IVRDriverInput stands for vrserver, the test
+// plays the controller driver through ordinary virtual calls, and the injection comes from a
+// real D-21 OutputStateMachine driven by a fake clock, so that stop priority is checked on the
+// whole path (stop flag -> injection source -> hook -> value received by "SteamVR").
+#include <atomic>
+#include <cstdint>
+
+#include "input_hook.hpp"
+#include "test_harness.hpp"
+#include "treadmill/output_state.hpp"
+#include "treadmill_driver/stick_injector.hpp"
+
+using namespace treadmill_driver;
+
+namespace {
+
+// Records what the runtime would receive.
+class FakeDriverInput : public vr::IVRDriverInput {
+public:
+    vr::VRInputComponentHandle_t next_handle = 100;
+    vr::VRInputComponentHandle_t last_component = 0;
+    float last_value = -9.0f;
+    int updates = 0;
+    void* last_self = nullptr;
+
+    vr::EVRInputError CreateBooleanComponent(vr::PropertyContainerHandle_t, const char*,
+                                             vr::VRInputComponentHandle_t* h) override {
+        *h = next_handle++;
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError UpdateBooleanComponent(vr::VRInputComponentHandle_t, bool, double) override {
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError CreateScalarComponent(vr::PropertyContainerHandle_t, const char*, vr::VRInputComponentHandle_t* h,
+                                            vr::EVRScalarType, vr::EVRScalarUnits) override {
+        *h = next_handle++;
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError UpdateScalarComponent(vr::VRInputComponentHandle_t c, float v, double) override {
+        last_component = c;
+        last_value = v;
+        last_self = this;
+        ++updates;
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError CreateHapticComponent(vr::PropertyContainerHandle_t, const char*,
+                                            vr::VRInputComponentHandle_t* h) override {
+        *h = next_handle++;
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError CreateSkeletonComponent(vr::PropertyContainerHandle_t, const char*, const char*, const char*,
+                                              vr::EVRSkeletalTrackingLevel, const vr::VRBoneTransform_t*, uint32_t,
+                                              vr::VRInputComponentHandle_t* h) override {
+        *h = next_handle++;
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError UpdateSkeletonComponent(vr::VRInputComponentHandle_t, vr::EVRSkeletalMotionRange,
+                                              const vr::VRBoneTransform_t*, uint32_t) override {
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError CreatePoseComponent(vr::PropertyContainerHandle_t, const char*,
+                                          vr::VRInputComponentHandle_t* h) override {
+        *h = next_handle++;
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError UpdatePoseComponent(vr::VRInputComponentHandle_t, const vr::HmdMatrix34_t*, double) override {
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError CreateEyeTrackingComponent(vr::PropertyContainerHandle_t, const char*,
+                                                 vr::VRInputComponentHandle_t* h) override {
+        *h = next_handle++;
+        return vr::VRInputError_None;
+    }
+    vr::EVRInputError UpdateEyeTrackingComponent(vr::VRInputComponentHandle_t, const vr::VREyeTrackingData_t*,
+                                                 double) override {
+        return vr::VRInputError_None;
+    }
+};
+
+// A second runtime class (another interface version): distinct vtable.
+class FakeDriverInputV2 final : public FakeDriverInput {
+public:
+    vr::EVRInputError UpdateScalarComponent(vr::VRInputComponentHandle_t c, float v, double t) override {
+        ++v2_updates;
+        return FakeDriverInput::UpdateScalarComponent(c, v, t);
+    }
+    int v2_updates = 0;
+};
+
+constexpr vr::PropertyContainerHandle_t kLeft = 7;
+constexpr vr::PropertyContainerHandle_t kRight = 8;
+constexpr std::uint64_t kMs = 1000;
+
+// D-21 state machine + fake clock as the injection source.
+treadmill::OutputStateMachine g_machine;
+std::uint64_t g_now = 1000000;
+InjectorConfig g_config{};
+
+double injection_source(void*) noexcept {
+    if (g_machine.stop_requested()) {
+        return 0.0;
+    }
+    const treadmill::DriverOutput o = g_machine.evaluate(g_now);
+    return injection_from_output(g_config, g_machine.stop_requested(), o.speed_mdeg_per_s);
+}
+
+HandRole role_of(void*, vr::PropertyContainerHandle_t container) noexcept {
+    if (container == kLeft) {
+        return HandRole::LeftHand;
+    }
+    if (container == kRight) {
+        return HandRole::RightHand;
+    }
+    return HandRole::Invalid;
+}
+
+int g_log_lines = 0;
+void count_log(void*, const char*) noexcept {
+    ++g_log_lines;
+}
+
+// Fresh measurements at 100 deg/s every 10 ms until the D-21 ramp has completed.
+void drive_active() {
+    for (int i = 0; i < 16; ++i) {
+        (void)g_machine.on_measurement(g_now, 100000, 0);
+        g_now += 10 * kMs;
+    }
+    (void)g_machine.on_measurement(g_now, 100000, 0);
+}
+
+FakeDriverInput g_runtime;      // "IVRDriverInput_005"
+FakeDriverInputV2 g_runtime_v2; // "IVRDriverInput_003"
+
+void test_end_to_end() {
+    g_config = InjectorConfig{};
+    g_config.enabled = true;
+    g_config.full_scale_deg_per_s = 200.0; // test value only
+    (void)add_axis_path(g_config, "/input/joystick/y");
+    InputHookCallbacks callbacks{};
+    callbacks.injection = &injection_source;
+    callbacks.role = &role_of;
+    callbacks.log = &count_log;
+    input_hook_configure(g_config, callbacks);
+
+    vr::IVRDriverInput* interfaces[3] = {&g_runtime, nullptr, &g_runtime_v2};
+    CHECK_EQ(input_hook_install(interfaces, 3), 2);
+    CHECK_EQ(input_hook_install(interfaces, 3), 0); // already patched
+
+    // The controller driver (version 005) creates its components through a virtual call.
+    vr::IVRDriverInput* controller = &g_runtime;
+    vr::VRInputComponentHandle_t left_x = 0, left_y = 0, right_y = 0;
+    CHECK(controller->CreateScalarComponent(kLeft, "/input/joystick/x", &left_x, vr::VRScalarType_Absolute,
+                                            vr::VRScalarUnits_NormalizedTwoSided) == vr::VRInputError_None);
+    CHECK(controller->CreateScalarComponent(kLeft, "/input/joystick/y", &left_y, vr::VRScalarType_Absolute,
+                                            vr::VRScalarUnits_NormalizedTwoSided) == vr::VRInputError_None);
+    // Another driver on the other interface version.
+    vr::IVRDriverInput* other = &g_runtime_v2;
+    CHECK(other->CreateScalarComponent(kRight, "/input/joystick/y", &right_y, vr::VRScalarType_Absolute,
+                                       vr::VRScalarUnits_NormalizedTwoSided) == vr::VRInputError_None);
+    CHECK(g_log_lines >= 3);
+
+    // Roles not resolved yet: nothing is injected even when moving.
+    drive_active();
+    controller->UpdateScalarComponent(left_y, 0.1f, 0.0);
+    CHECK(g_runtime.last_value == 0.1f);
+
+    input_hook_tick(); // resolves roles, then republishes at our cadence
+    CHECK_EQ(input_hook_stats().injector.targets_bound, 1);
+    CHECK(g_runtime.last_component == left_y);
+    CHECK(g_runtime.last_value == 0.6f); // 0.1 physical + 100/200
+
+    // Physical updates now carry the sum; x and the right hand are untouched.
+    controller->UpdateScalarComponent(left_y, -0.2f, 0.0);
+    CHECK(g_runtime.last_value == 0.3f);
+    controller->UpdateScalarComponent(left_x, 0.4f, 0.0);
+    CHECK(g_runtime.last_value == 0.4f);
+    other->UpdateScalarComponent(right_y, 0.4f, 0.0);
+    CHECK(g_runtime_v2.last_value == 0.4f);
+    CHECK_EQ(g_runtime_v2.v2_updates, 1);
+
+    // Saturation.
+    controller->UpdateScalarComponent(left_y, 0.9f, 0.0);
+    CHECK(g_runtime.last_value == 1.0f);
+
+    // STOP from "another thread", no owner event: the very next physical update is bare,
+    // and the next tick restores the bare value without any new physical update.
+    controller->UpdateScalarComponent(left_y, 0.2f, 0.0);
+    CHECK(g_runtime.last_value == 0.7f);
+    g_machine.set_stop(g_now, true);
+    controller->UpdateScalarComponent(left_y, 0.2f, 0.0);
+    CHECK(g_runtime.last_value == 0.2f);
+    g_runtime.last_value = -9.0f;
+    input_hook_tick();
+    CHECK(g_runtime.last_value == -9.0f); // already bare: nothing to resend
+    // Stop again while injecting, this time with only ticks.
+    g_machine.set_stop(g_now, false);
+    (void)g_machine.on_measurement(g_now, 100000, 0); // owner event: requalification latched
+    CHECK(injection_source(nullptr) == 0.0);           // released stop requires 3 + ramp
+    drive_active();
+    input_hook_tick();
+    CHECK(g_runtime.last_value == 0.7f);
+    g_machine.set_stop(g_now, true);
+    input_hook_tick();
+    CHECK(g_runtime.last_value == 0.2f);
+    g_machine.set_stop(g_now, false);
+
+    // Link lost (no measurement for > 250 ms): injection 0, bare value restored by the tick.
+    drive_active();
+    input_hook_tick();
+    CHECK(g_runtime.last_value == 0.7f);
+    g_now += 251 * kMs;
+    input_hook_tick();
+    CHECK(g_runtime.last_value == 0.2f);
+
+    // Shutdown while injecting: bare value republished, vtables restored.
+    drive_active();
+    input_hook_tick();
+    CHECK(g_runtime.last_value == 0.7f);
+    CHECK(input_hook_uninstall(100000u));
+    CHECK(g_runtime.last_value == 0.2f);
+    controller->UpdateScalarComponent(left_y, 0.3f, 0.0); // no hook any more
+    CHECK(g_runtime.last_value == 0.3f);
+    CHECK_EQ(input_hook_stats().republish_errors, 0);
+}
+
+} // namespace
+
+int main() {
+    RUN(test_end_to_end);
+    return test::finish("test_input_hook");
+}

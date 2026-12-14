@@ -80,7 +80,7 @@ private:
     std::uint64_t next_renew_us_ = 0;
     std::uintptr_t socket_ = 0;
     bool open_ = false;
-    bool wsa_started_ = false;
+    [[maybe_unused]] bool wsa_started_ = false; // used on Windows only
     bool renew_pending_ = true;
     std::uint8_t buffer_[kBufferBytes] = {};
 };

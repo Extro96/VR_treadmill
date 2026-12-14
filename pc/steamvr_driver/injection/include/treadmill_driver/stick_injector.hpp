@@ -1,0 +1,147 @@
+// Additive injection of the treadmill speed into the left stick of the real controller (D-22).
+//
+// Portable logic, no OpenVR dependency: the SteamVR glue (src/) feeds it the scalar components
+// created by every driver, the physical values those drivers publish and the treadmill output,
+// and publishes what it returns through the ORIGINAL IVRDriverInput::UpdateScalarComponent.
+//
+// Model:
+//   * A component is a TARGET when its name is one of the configured stick axis paths
+//     (e.g. "/input/joystick/y") and its property container reports the configured role
+//     (left hand by default). Roles are resolved by the glue, outside every lock.
+//   * published = clamp(physical + injection, -1, 1). The physical value is always kept, so
+//     removing the injection gives the player's own stick back unchanged.
+//   * injection = injection_from_output(): 0 whenever a stop is requested (read first,
+//     lock-free), whenever the gain is not configured, and whenever the D-21 output is 0.
+//   * tick() is the injector's own cadence (republish thread): it republishes every target
+//     while the injection is non-zero, and once more with the bare physical value when the
+//     injection has returned to zero, so a stale sum never stays on the stick.
+//
+// Threading: StickInjector itself is NOT synchronized. The glue owns one mutex around every
+// call, and never holds it while calling back into SteamVR (see src/driver_runtime.cpp).
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace treadmill_driver {
+
+// Mirrors vr::ETrackedControllerRole values without including OpenVR.
+enum class HandRole : std::int32_t {
+    Invalid = 0,
+    LeftHand = 1,
+    RightHand = 2,
+    OptOut = 3,
+    Treadmill = 4,
+};
+
+constexpr std::size_t kMaxAxisPaths = 4;
+constexpr std::size_t kAxisPathBytes = 64;
+constexpr std::size_t kMaxComponents = 64;  // scalar components tracked (all drivers)
+constexpr std::size_t kMaxTargets = 8;       // stick axes injected at once
+
+struct InjectorConfig {
+    bool enabled = false;
+    // Angular roller speed (deg/s) that maps to a full stick deflection (1.0). 0 or less means
+    // "not configured": no injection at all. No default value is claimed as real.
+    double full_scale_deg_per_s = 0.0;
+    // Upper bound of |injection| in stick units, in (0, 1].
+    double max_injection = 1.0;
+    // +1: roller speed sign as is; -1: inverted (mounting direction).
+    int direction = 1;
+    HandRole target_role = HandRole::LeftHand;
+    // Stick Y axis paths that may carry the treadmill: every listed path present on a device
+    // of the target role is injected.
+    std::array<std::array<char, kAxisPathBytes>, kMaxAxisPaths> axis_paths{};
+    std::size_t axis_path_count = 0;
+};
+
+// Adds a path to config.axis_paths. Returns false if full or too long.
+bool add_axis_path(InjectorConfig& config, const char* path) noexcept;
+
+// Injection in stick units from the D-21 angular output (millidegrees per second).
+// stop_requested is checked first: a stop always yields exactly 0.
+double injection_from_output(const InjectorConfig& config, bool stop_requested,
+                             std::int32_t angular_mdeg_per_s) noexcept;
+
+// clamp(physical + injection, -1, 1); NaN inputs fall back to the clamped physical, then to 0.
+float combine(float physical, double injection) noexcept;
+
+struct RepublishCommand {
+    std::uintptr_t owner = 0; // opaque tag given at creation (the creating interface object)
+    std::uint64_t handle = 0;
+    float value = 0.0f;
+};
+
+struct RepublishBatch {
+    std::array<RepublishCommand, kMaxTargets> commands{};
+    std::size_t count = 0;
+};
+
+struct InjectorStats {
+    std::uint64_t components_seen = 0;      // CreateScalarComponent calls observed
+    std::uint64_t components_dropped = 0;   // table full
+    std::uint64_t targets_bound = 0;        // components that became targets
+    std::uint64_t unknown_updates = 0;      // updates for handles never seen created
+    std::uint64_t physical_updates = 0;     // updates of target components (physical side)
+    std::uint64_t republished = 0;          // commands returned by tick()
+    std::uint64_t targets_overflow = 0;     // ticks with more targets than kMaxTargets
+};
+
+class StickInjector {
+public:
+    void configure(const InjectorConfig& config) noexcept;
+    const InjectorConfig& config() const noexcept { return config_; }
+
+    // CreateScalarComponent observed (hook, after the original succeeded). owner identifies the
+    // interface object that created it: republishing goes through that same object.
+    void on_component_created(std::uintptr_t owner, std::uint64_t container, const char* name,
+                              std::uint64_t handle) noexcept;
+
+    // Containers of candidate axes whose role is still unknown (for the glue to resolve
+    // outside the lock). Returns how many were written to out (at most capacity).
+    std::size_t pending_role_containers(std::uint64_t* out, std::size_t capacity) const noexcept;
+    // Role resolved by the glue. Invalid keeps the container pending.
+    void set_container_role(std::uint64_t container, HandRole role) noexcept;
+
+    // UpdateScalarComponent observed (hook). Returns the value to forward to the original:
+    // combine(physical, injection) for a target, the untouched value otherwise.
+    float on_physical_update(std::uint64_t handle, float value, double injection) noexcept;
+
+    // Own cadence. Fills batch with the targets to republish through the original function.
+    void tick(double injection, RepublishBatch& batch) noexcept;
+
+    // Driver shutdown: commands that put the bare physical value back on every target that
+    // may still carry an injected sum.
+    void neutral(RepublishBatch& batch) noexcept;
+
+    bool is_target(std::uint64_t handle) const noexcept;
+    std::size_t target_count() const noexcept;
+    const InjectorStats& stats() const noexcept { return stats_; }
+
+private:
+    struct Component {
+        std::uintptr_t owner = 0;
+        std::uint64_t handle = 0;
+        std::uint64_t container = 0;
+        HandRole role = HandRole::Invalid;
+        bool used = false;
+        bool candidate = false;   // name matches an axis path
+        bool role_known = false;
+        bool has_physical = false;
+        bool has_sent = false;
+        float physical = 0.0f;
+        float last_sent = 0.0f;
+    };
+
+    bool target(const Component& c) const noexcept;
+    Component* find(std::uint64_t handle) noexcept;
+    const Component* find(std::uint64_t handle) const noexcept;
+    bool name_matches(const char* name) const noexcept;
+
+    InjectorConfig config_{};
+    std::array<Component, kMaxComponents> components_{};
+    InjectorStats stats_{};
+};
+
+} // namespace treadmill_driver

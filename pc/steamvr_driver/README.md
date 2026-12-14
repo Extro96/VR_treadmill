@@ -2,7 +2,7 @@
 
 Driver OpenVR qui ajoute la vitesse du tapis au stick gauche de la manette réelle, selon la décision [D-22](../../docs/decisions.md). Il embarque le cœur `pc/core` : réception UDP `UD01`, abonnement `US01` et machine d’états D-21. L’arrêt reste prioritaire.
 
-État au 14 décembre 2026 : premier essai réel réussi sur le PC d’Extro avec le Steam Frame. Le driver est chargé, la manette gauche est liée par `/input/thumbstick/x` et `/y`, l’injection est republiée à environ 250 Hz sans erreur et l’UDP arrive à 100 mesures/s. Le forçage du touch a été ajouté ensuite et reste à essayer. Les essais ont été faits sous Linux (GCC 13, Clang 18) et la DLL Windows a été compilée en croisé avec MinGW-w64 13. **Rien n’a encore été compilé avec MSVC ni chargé dans SteamVR.**
+État au 14 décembre 2026 : premier essai réel réussi sur le PC d’Extro avec le Steam Frame. Le driver est chargé, la manette gauche est liée par `/input/thumbstick/x` et `/y`, l’injection est republiée à environ 250 Hz sans erreur et l’UDP arrive à 100 mesures/s. Le forçage du touch a été ajouté ensuite et reste à essayer. Les tests hors SteamVR passent sous Linux (GCC 13, Clang 18) et sous Windows (MSVC 19.44, au commit `d3387a5`).
 
 ## Contenu
 
@@ -103,4 +103,4 @@ Pour retirer le driver : `& $vr removedriver "$PWD\work\build-msvc\steamvr_drive
 - **Fenêtre de déchargement.** Un thread qui a lu l’emplacement patché sans être encore entré dans le hook n’est pas compté. Si une autre DLL patche par-dessus nous, nos emplacements ne sont pas restaurés.
 - **Course formelle sur la vtable.** L’écriture de l’emplacement est atomique, alors que SteamVR le lit de façon non atomique. TSan la signale ; elle est sans effet sur x86-64.
 - **Commande d’arrêt joueur.** Il n’existe pas encore de bouton ni de raccourci pour armer ou désarmer en jeu. Seuls l’arrêt sur Cleanup, la veille et la fermeture du flux sont branchés.
-- **Rien n’est qualifié sur matériel.** La cadence réelle à 250 Hz, la latence de bout en bout et le comportement dans Boneworks, Bonelab et Arizona Sunshine Remake restent à mesurer.
+- **Qualification partielle sur matériel.** La latence de bout en bout et le comportement dans Boneworks, Bonelab et Arizona Sunshine Remake restent à mesurer.

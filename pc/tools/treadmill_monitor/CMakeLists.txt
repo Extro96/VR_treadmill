@@ -1,0 +1,2 @@
+add_executable(treadmill_monitor main.cpp simulator.cpp)
+target_link_libraries(treadmill_monitor PRIVATE treadmill_core)

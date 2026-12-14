@@ -326,3 +326,15 @@ Au 1er décembre 2026, la remise concerne les sources implémentées et les cont
 **Sécurité.** Aucun mouvement sans mesure fraîche ; l’arrêt est toujours prioritaire.
 
 Justification : acquisition à 100 Hz, flux UDP mesuré le 14 décembre à 99 trames par seconde sans intervalle supérieur à 66–88 ms sur un lien propre, et retour au repos de l’estimateur confirmé environ 260 ms après la dernière variation brute. Toute modification de ces seuils suit la même autorité et conserve cet historique.
+
+## D-22 — Architecture du driver PC : injection dans le stick gauche, récepteur intégré
+
+**Autorité utilisateur, 14 décembre 2026** : « Je confirme car ces jeux seront ma référence de validation in-game ».
+
+**Cible.** Steam Frame alimenté en streaming par un PC Windows x86-64 sous SteamVR. Les jeux lancés en autonome sur le casque restent hors V1 (D-04). Jeux de référence pour la validation en jeu : Boneworks, Bonelab et Arizona Sunshine Remake.
+
+**Injection.** Le driver SteamVR injecte la vitesse du tapis dans l’axe du stick gauche de la manette réelle, en s’ajoutant à l’entrée physique ; l’arrêt D-21 reste prioritaire. Raison : ces jeux lient le déplacement au stick de la manette, et un appareil « tapis » séparé ne peut pas, selon toute vraisemblance, s’y lier par les bindings SteamVR. Ce point est déduit du fonctionnement des jeux et d’outils comparables, pas testé. Un périphérique virtuel « tapis » ne sert qu’au débogage. Risque accepté : une mise à jour de SteamVR peut casser le mécanisme d’interposition.
+
+**Récepteur.** La réception UDP, la machine d’états D-21 et l’estimation de vitesse vivent dans un cœur C++17 portable, embarqué directement dans le driver et réutilisé par un outil console de test. Cela remplace l’IPC `TVRC` et le récepteur séparé proposés en spécification §5.3, conservés comme historique. Le chien de garde D-21 s’exécute là où la vitesse est publiée. Le cœur pourra être sorti dans un process séparé si un autre runtime (OpenXR) devient nécessaire.
+
+**Outillage.** Visual Studio Build Tools (MSVC) accepté par l’utilisateur pour compiler le driver OpenVR.

@@ -1,0 +1,5 @@
+foreach(test_name IN ITEMS test_datagram test_sequence test_output_state test_freshness test_pipeline)
+    add_executable(${test_name} "${test_name}.cpp")
+    target_link_libraries(${test_name} PRIVATE treadmill_core)
+    add_test(NAME pc_${test_name} COMMAND ${test_name})
+endforeach()

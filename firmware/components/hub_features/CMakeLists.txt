@@ -4,6 +4,5 @@
 idf_component_register(
     SRCS "magnet_test.c"
     INCLUDE_DIRS "include"
-    REQUIRES hub_core
-    PRIV_REQUIRES magnet_check
+    REQUIRES hub_core magnet_check
 )

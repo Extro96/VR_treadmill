@@ -36,3 +36,67 @@ const char *magnet_test_verdict_name(hub_magnet_verdict_t verdict)
     }
     return "unknown";
 }
+
+#include "hub_event.h"
+
+static magnet_check_t s_check;
+static bool s_running;
+static bool s_has_result;
+
+hub_magnet_verdict_t magnet_test_to_hub_verdict(magnet_verdict_t v)
+{
+    switch (v) {
+    case MAGNET_VERDICT_COMPATIBLE:
+    case MAGNET_VERDICT_LIMIT:
+    case MAGNET_VERDICT_OFF_CENTER: return HUB_MAGNET_OK; /* detail in aux */
+    case MAGNET_VERDICT_TOO_WEAK: return HUB_MAGNET_TOO_WEAK;
+    case MAGNET_VERDICT_TOO_STRONG: return HUB_MAGNET_TOO_STRONG;
+    case MAGNET_VERDICT_ABSENT: return HUB_MAGNET_ABSENT;
+    case MAGNET_VERDICT_IN_PROGRESS: break;
+    }
+    return HUB_MAGNET_UNKNOWN;
+}
+
+int magnet_test_run_with(const magnet_check_config_t *cfg)
+{
+    if (s_running) {
+        return -1;
+    }
+    magnet_check_start(&s_check, cfg);
+    s_running = true;
+    s_has_result = true;
+    return 0;
+}
+
+int magnet_test_run(void)
+{
+    return magnet_test_run_with(NULL);
+}
+
+bool magnet_test_running(void)
+{
+    return s_running;
+}
+
+void magnet_test_on_sample(const magnet_check_sample_t *sample)
+{
+    if (!s_running || sample == NULL) {
+        return;
+    }
+    if (magnet_check_feed(&s_check, sample)) {
+        magnet_check_result_t r;
+        magnet_check_result(&s_check, &r);
+        s_running = false;
+        hub_event_publish(HUB_EVT_MAGNET_TEST_RESULT,
+                          (int32_t)magnet_test_to_hub_verdict(r.verdict), (int32_t)r.verdict);
+    }
+}
+
+void magnet_test_last_result(magnet_check_result_t *out)
+{
+    if (!s_has_result) {
+        magnet_check_start(&s_check, NULL);
+        s_has_result = true;
+    }
+    magnet_check_result(&s_check, out);
+}

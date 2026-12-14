@@ -310,3 +310,19 @@ Les builds livrables sans identifiants sont distingués d’un unique build de c
 ### Portée de la synthèse logicielle G7
 
 Au 1er décembre 2026, la remise concerne les sources implémentées et les contrôles exécutés hors carte : 12 tests CTest, contrat réel encodeur C → validateur de page et contrôles de composant. La revue indépendante de source du binding ne remplace pas l’exécution SDK des branches d’échec. La recette complète des étapes 6 et 7 reste ouverte pour les points matériels et le rendu navigateur bloqué par l’outil ; le POC n’est pas déclaré qualifié ni prêt à distribuer. La copie des sources dans le dépôt de travail, réversible et vérifiée par manifeste, permet la poursuite selon D-19. Les critères non exécutés restent dans les rapports et ne sont ni supprimés ni considérés réussis.
+
+## D-21 — Critères de fraîcheur et de reprise du futur driver
+
+**Autorité utilisateur, 14 décembre 2026.** Proposition faite après les essais réseau du jour, validée par l’utilisateur : « Je valide ces seuils ». Ces critères s’appliquent au récepteur PC et au driver qui consomment le flux UDP du banc ; ils ne sont pas encore implémentés ni qualifiés.
+
+**Fraîcheur.** L’âge d’une mesure, de sa lecture sur l’ESP32 à sa réception sur le PC avec horloges recalées, vaut au plus 20 ms en médiane et au plus 50 ms au 99e percentile. Une mesure âgée de plus de 100 ms ne fait jamais avancer le joueur.
+
+**Durée sans mesure fraîche.** Jusqu’à 50 ms, soit cinq trames, le driver conserve la dernière vitesse. De 50 à 250 ms, la vitesse décroît progressivement vers zéro, sans extrapoler d’accélération. Au-delà de 250 ms, le driver publie une vitesse nulle et l’état « liaison perdue ». Une mesure marquée invalide, par erreur I²C ou diagnostic magnétique, compte comme absente.
+
+**Qualité du lien, à qualifier sur le lien du produit final.** Moins de 1 % de trames perdues sur 10 min, et au plus une interruption de plus de 250 ms par tranche de 10 min.
+
+**Reprise après coupure.** Le PC renouvelle l’abonnement UDP chaque seconde ; l’ESP32 l’oublie après 3 s de silence. La reprise ne demande aucune action de l’utilisateur. Les trames en double ou plus anciennes que la dernière reçue sont ignorées d’après leur numéro de séquence, sans rattrapage : seule la mesure la plus récente compte. Après une coupure de plus de 250 ms, le mouvement repart seulement après trois mesures valides consécutives, et la vitesse remonte depuis zéro en environ 100 ms. Un changement d’identifiant de session dans l’en-tête UDP signale un redémarrage de l’ESP32 et réinitialise l’état du driver. Le mouvement doit reprendre moins de 500 ms après le retour du lien.
+
+**Sécurité.** Aucun mouvement sans mesure fraîche ; l’arrêt est toujours prioritaire.
+
+Justification : acquisition à 100 Hz, flux UDP mesuré le 14 décembre à 99 trames par seconde sans intervalle supérieur à 66–88 ms sur un lien propre, et retour au repos de l’estimateur confirmé environ 260 ms après la dernière variation brute. Toute modification de ces seuils suit la même autorité et conserve cet historique.

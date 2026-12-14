@@ -112,18 +112,25 @@ static esp_err_t wps_post(httpd_req_t *req)
     return httpd_resp_sendstr(req, e == ESP_OK ? "{\"wps\":true}" : "{\"wps\":false}");
 }
 
+/* The hub page may already serve a route (GET /api/wifi): keep the hub's. */
+static esp_err_t register_once(httpd_handle_t server, const httpd_uri_t *uri)
+{
+    esp_err_t e = httpd_register_uri_handler(server, uri);
+    return (e == ESP_ERR_HTTPD_HANDLER_EXISTS) ? ESP_OK : e;
+}
+
 esp_err_t portal_http_register(httpd_handle_t server)
 {
     static httpd_uri_t probes[sizeof(k_probe_uris) / sizeof(k_probe_uris[0])];
     for (size_t i = 0; i < sizeof(probes) / sizeof(probes[0]); ++i) {
         probes[i] = (httpd_uri_t){.uri = k_probe_uris[i], .method = HTTP_GET, .handler = redirect};
-        ESP_ERROR_CHECK(httpd_register_uri_handler(server, &probes[i]));
+        ESP_ERROR_CHECK(register_once(server, &probes[i]));
     }
     static const httpd_uri_t post = {.uri = "/api/wifi", .method = HTTP_POST, .handler = wifi_post};
     static const httpd_uri_t stat = {.uri = "/api/wifi", .method = HTTP_GET, .handler = wifi_status};
     static const httpd_uri_t wps = {.uri = "/api/wifi/wps", .method = HTTP_POST, .handler = wps_post};
-    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &post));
-    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &stat));
-    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &wps));
+    ESP_ERROR_CHECK(register_once(server, &post));
+    ESP_ERROR_CHECK(register_once(server, &stat));
+    ESP_ERROR_CHECK(register_once(server, &wps));
     return httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, not_found);
 }

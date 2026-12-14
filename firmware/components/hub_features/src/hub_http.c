@@ -320,7 +320,7 @@ int hub_http_start(void)
     size_t i;
     config.server_port = HUB_HTTP_PORT;
     config.max_open_sockets = HUB_HTTP_SESSIONS;
-    config.max_uri_handlers = sizeof(routes) / sizeof(routes[0]);
+    config.max_uri_handlers = (sizeof(routes) / sizeof(routes[0])) + HUB_HTTP_EXTRA_HANDLERS;
     config.lru_purge_enable = true;
     if (s_lock == NULL) { s_lock = xSemaphoreCreateMutex(); }
     if (s_lock == NULL) { ret = -1; }
@@ -335,6 +335,11 @@ int hub_http_start(void)
     }
     if ((ret != 0) && (s_server != NULL)) { hub_http_stop(); }
     return ret;
+}
+
+void* hub_http_server(void)
+{
+    return s_server;
 }
 
 void hub_http_stop(void)

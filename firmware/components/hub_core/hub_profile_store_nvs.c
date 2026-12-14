@@ -128,3 +128,26 @@ hub_profile_status_t hub_profile_store_erase(void)
     nvs_close(h);
     return map_err(err);
 }
+
+hub_profile_status_t hub_profile_store_erase_wifi(void)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(HUB_NVS_NAMESPACE, NVS_READWRITE, &h);
+    esp_err_t e2;
+    if (err != ESP_OK) {
+        return map_err(err);
+    }
+    err = nvs_erase_key(h, KEY_SSID);
+    e2 = nvs_erase_key(h, KEY_PASS);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        err = ESP_OK;
+    }
+    if (e2 != ESP_OK && e2 != ESP_ERR_NVS_NOT_FOUND && err == ESP_OK) {
+        err = e2;
+    }
+    if (err == ESP_OK) {
+        err = nvs_commit(h); /* single commit: both keys go together */
+    }
+    nvs_close(h);
+    return map_err(err);
+}

@@ -71,7 +71,9 @@ hub_profile_status_t hub_profile_store_init(void);
 hub_profile_status_t hub_profile_store_load(hub_settings_t *settings);
 hub_profile_status_t hub_profile_store_save_treadmill(const hub_treadmill_profile_t *profile);
 hub_profile_status_t hub_profile_store_save_wifi(const hub_wifi_credentials_t *creds);
-/* Factory reset (10 s button): erases every hub key. */
+/* 10 s button (§8): erases the Wi-Fi credentials only, profiles are kept. */
+hub_profile_status_t hub_profile_store_erase_wifi(void);
+/* Full reset from the hub (Système tab): erases every hub key. */
 hub_profile_status_t hub_profile_store_erase(void);
 
 #ifdef __cplusplus

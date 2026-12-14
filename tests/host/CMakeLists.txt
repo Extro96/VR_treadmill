@@ -123,3 +123,16 @@ target_link_libraries(hub_magnet_test PUBLIC magnet_check)
 add_executable(hub_magnet_test_host test_hub_magnet_test.c)
 target_link_libraries(hub_magnet_test_host PRIVATE hub_magnet_test)
 add_test(NAME hub_magnet_test_host COMMAND hub_magnet_test_host)
+set(HUB_CORE_DIR "${BENCH_COMPONENTS_DIR}/hub_core")
+add_library(hub_core STATIC
+    "${HUB_CORE_DIR}/hub_profile.c"
+    "${HUB_CORE_DIR}/hub_event.c"
+    "${HUB_CORE_DIR}/hub_state.c"
+)
+target_include_directories(hub_core PUBLIC
+    "${HUB_CORE_DIR}/include"
+    "${BENCH_COMPONENTS_DIR}/hub_features/include"
+)
+add_executable(hub_core_component test_hub_core.c)
+target_link_libraries(hub_core_component PRIVATE hub_core)
+add_test(NAME hub_core_component COMMAND hub_core_component)

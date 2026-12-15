@@ -24,8 +24,12 @@ typedef struct {
  * session changes, or the peer is not the subscriber. */
 void config_tcp_poll(const config_tcp_inputs_t *in);
 
-/* Marks the stored profile as changed (HUB_EVT_PROFILE_CHANGED): generation += 1. */
+/* Takes the stored profile (at start and after each saved write): generation += 1, and the
+ * new PROF is pushed to the connected driver at the next poll. */
 void config_tcp_profile_changed(const hub_treadmill_profile_t *profile);
+
+/* Generation offered to the driver (0 before the first profile), for the hub page. */
+uint32_t config_tcp_generation(void);
 
 /* Last PACK received (0 when none) for the hub page. */
 uint32_t config_tcp_last_ack_generation(void);

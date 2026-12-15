@@ -1,0 +1,26 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-swr
+  ref: SWR - propositions de réalisation du 22 novembre 2026
+  title: Spécifications logicielles
+header: |
+  Mesure de la vitesse de marche par détection de stabilisation
+level: 1.57
+links:
+- REQ026: sb3L0daV1cZOE8qfx8ZQUwFUQK9l_mIZFn-gwh_qitE=
+- REQ032: o4gti3S_m2tKOjOVFXL9iI0EC3MBXri_xIQUI9vTA74=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  U13 ; D-27 ; docs/conception-detaillee/hub-configuration.md §12 ; D-09
+status: solution_proposee_a_valider
+text: |
+  Un bouton de l’onglet Jeu lance une mesure (POST /api/calib/start, annulation par POST /api/calib/cancel). Le firmware reçoit la vitesse du rouleau à la cadence de /api/live (10 Hz), sans accès supplémentaire au bus I²C, et la traite en valeur absolue. Sur une fenêtre glissante de 30 échantillons (3 s), il calcule la moyenne et le coefficient de variation (écart-type / moyenne). Une fenêtre dont la moyenne est sous 20 °/s signifie que l’utilisateur ne marche pas. La mesure se termine quand le coefficient de variation reste sous 12 % pendant 30 échantillons consécutifs de plus ; le résultat est la moyenne de la dernière fenêtre, dont tous les échantillons appartiennent à des fenêtres stables. Une vitesse invalide vide la fenêtre. Durée maximale : 30 s ; si l’utilisateur a marché sans se stabiliser, la fenêtre la plus régulière est proposée avec la mention « irrégulière » ; sinon le résultat est « aucune marche ». GET /api/calib (schéma calib/1) donne l’état, le temps écoulé, la moyenne et le coefficient de variation courants, la progression de la stabilisation et le résultat. Le résultat n’est enregistré que sur une action de l’utilisateur. Contexte et fenêtre statiques (D-09). Les seuils de 20 °/s et 12 % sont des valeurs de départ à calibrer sur le tapis.
+verification: |
+  TST043 ; tests hôtes hub_calib_component (marche régulière, sens inversé, marche irrégulière, absence de marche, trous de mesure, annulation, JSON). Aucun essai matériel revendiqué.

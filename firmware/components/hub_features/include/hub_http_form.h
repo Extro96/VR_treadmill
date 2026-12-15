@@ -3,7 +3,7 @@
  * \brief Bounded, validated parsing of hub POST bodies (SWR038-053, hub-configuration.md §5).
  *
  * Pure C, no SDK dependency, so it can be unit-tested on the host.
- * Field bounds mirror hub_treadmill_profile_validate (D-24, provisional);
+ * Field bounds come from hub_profile.h (D-24, D-27, provisional);
  * they are checked here per field so the reply can name the rejected one.
  */
 #ifndef HUB_HTTP_FORM_H
@@ -37,7 +37,7 @@ hub_form_status_t hub_form_parse_profile(const char* body, size_t length, const 
 hub_form_status_t hub_form_parse_wifi(const char* body, size_t length, hub_wifi_credentials_t* out,
                                       const char** bad_field);
 
-/** \brief Writes the profile as JSON (schema "profile/1"); returns length or -1. */
+/** \brief Writes the profile as JSON (schema "profile/2", derived speeds in mdeg/s); returns length or -1. */
 int32_t hub_form_profile_json(const hub_treadmill_profile_t* profile, char* out, size_t capacity);
 
 /** \brief POST guard: an Origin header, when present, must match the served host. */

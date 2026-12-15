@@ -6,7 +6,7 @@
 //   PROF payload (32 bytes, ESP32 -> PC):
 //     schema u16 | reserved u16 (0) | generation u32 (nonzero)
 //     | stick_full_scale_mdeg_per_s u32 | max_injection_permille u16
-//     | sprint_enabled u8 (0/1) | sprint_mode u8 | sprint_threshold_mdeg_per_s u32
+//     | sprint_enabled u8 (0/1) | sprint_mode u8 (0 pulse, 1 hold) | sprint_threshold_mdeg_per_s u32
 //     | sprint_hysteresis_mdeg_per_s u32 | sprint_pulse_ms u16 | reserved u16 (0)
 //     | crc32 u32 (IEEE, over the 28 preceding payload bytes)
 //   PACK payload (8 bytes, PC -> ESP32): generation u32 | verdict u8 | reserved u8[3] (0)
@@ -35,7 +35,7 @@ constexpr std::uint16_t kSchemaVersion = 1;
 constexpr std::uint32_t kStickFullScaleMin = 10'000;    // 10 deg/s
 constexpr std::uint32_t kStickFullScaleMax = 2'000'000; // 2000 deg/s
 constexpr std::uint16_t kMaxInjectionMax = 1000;        // 1.0
-constexpr std::uint8_t kSprintModeMax = 1;              // 0 hold, 1 toggle
+constexpr std::uint8_t kSprintModeMax = 1;              // 0 pulse (one click), 1 hold
 constexpr std::uint16_t kSprintPulseMaxMs = 2000;
 
 enum class Verdict : std::uint8_t {
@@ -99,7 +99,8 @@ std::size_t encode_prof(std::uint64_t session, const GameProfile& p, std::uint8_
 std::size_t encode_pack(std::uint64_t session, const Ack& a, std::uint8_t* out,
                         std::size_t capacity) noexcept;
 
-// True when every value lies in the driver's bounds.
+// True when every value lies in the driver's bounds. The sprint threshold may exceed the stick
+// full scale (sprint is decided on the measured speed, not on the saturated stick, D-27).
 bool within_bounds(const GameProfile& p) noexcept;
 
 // Apply policy (SWR050): a valid profile is applied only while stopped, otherwise deferred

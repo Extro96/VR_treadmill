@@ -1,0 +1,25 @@
+active: true
+authority: architecte_proposition
+derived: false
+doc:
+  by: Projet Treadmill VR
+  copyright: Titularité et licence de publication à confirmer
+  name: treadmill-vr-tst
+  ref: TST - méthodes spécifiées, non exécutées
+  title: Vérifications prévues
+header: |
+  Réglages du jeu de bout en bout : hub, TC01, driver et jeu
+level: 1.43
+links:
+- SWR059: pgBp5sQ5MxsrDoAbQh3oVI7fuiWgxCpnFmhUk4bX8E0=
+normative: true
+phase: hub_configuration
+ref: ''
+reviewed: null
+source: |
+  docs/conception-detaillee/hub-configuration.md §12 ; méthode de qualification à réaliser
+status: specifie_non_execute
+text: |
+  Avec le firmware hub et le driver de la même branche : enregistrer depuis le hub marche 100 °/s, sprint en clic à 110 % avec 11 % d’hystérésis, et vérifier dans le journal du driver « profil ESP32 N en vigueur : pleine échelle 100.0 deg/s […] seuil 110.0, relâché sous 99.0 », et dans l’onglet Driver le profil N appliqué. Modifier le profil en marchant : « différé », puis appliqué au premier arrêt sans saut du joystick. Vérifier en jeu un clic unique par passage au-dessus du seuil en mode clic, un appui tenu en mode maintenu, et le relâchement sous le seuil moins l’hystérésis. injection_enabled faux : aucune injection quel que soit le profil. Redémarrer l’ESP32 : retour aux valeurs de steamvr.vrsettings jusqu’au nouveau profil. Firmware sans TC01 : comportement inchangé.
+verification: |
+  Méthode spécifiée, non exécutée ; aucun essai matériel ni SteamVR revendiqué.

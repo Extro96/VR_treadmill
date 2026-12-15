@@ -1,7 +1,8 @@
 # Hub de configuration, point d’accès et répartition des réglages
 
-Version de travail du 14 décembre 2026. **Documentation uniquement : aucun
-firmware, page ou driver n’est modifié par ce lot.** Les exigences
+Version de travail du 14 décembre 2026. Les sections 1 à 10 ont d’abord été
+rédigées sans code ; l’intégration et les mesures sur carte sont au §11, la
+refonte des réglages de vitesse et de sprint (D-27) au §12. Les exigences
 correspondantes sont REQ024 à REQ031, SWR038 à SWR056 et TST032 à TST042
 dans `requirements/`. Les valeurs chiffrées ci-dessous sont des propositions
 à qualifier, pas des performances acquises.
@@ -224,8 +225,8 @@ bornées, acquisition indépendante de HTTP.
 | Wi-Fi | Mode courant, SSID, RSSI, IP, balayage, saisie et essai des identifiants, oubli du réseau | `GET /api/wifi`, `POST /api/wifi/scan`, `POST /api/wifi/connect`, `POST /api/wifi/forget` |
 | Aimant | Test de compatibilité et de position (§7) | `POST /api/magnet/start`, `GET /api/magnet` |
 | Tapis | Direction de montage, diamètre du rouleau | `GET`/`POST /api/profile` |
-| Jeu | Gain du stick, injection maximale, sprint | `GET`/`POST /api/profile` |
-| Driver | Abonné UDP et connexion TCP de configuration, génération de profil reçue et appliquée par le driver (§6) | `GET /api/driver` |
+| Jeu | Mesure de la vitesse de marche (= joystick à fond), injection maximale en pourcentage, sprint (clic ou maintien, début, hystérésis), échelle visuelle avec la vitesse en direct (§12) | `GET`/`POST /api/profile`, `GET /api/calib`, `POST /api/calib/start`, `POST /api/calib/cancel` |
+| Driver | Connexion TCP de configuration, génération de profil offerte et dernier acquittement du driver (§6) | `GET /api/driver` (schéma `driver/2`) |
 | Système | Version du firmware, `boot_id`, mémoire, état de la LED, luminosité, redémarrage, réinitialisation | `GET /api/system`, `POST /api/system/reboot`, `POST /api/system/reset` |
 
 Règles communes :
@@ -277,9 +278,10 @@ Un réglage appartient à l’appareil qui en est la cause physique :
 | Identifiants Wi-Fi, nom d’appareil | Kconfig local | ESP32 | Nécessaires avant tout réseau |
 | Direction du montage | `direction` | ESP32 (profil tapis) | Dépend du sens de pose du capteur |
 | Diamètre du rouleau | `roller_diameter_mm` | ESP32 (profil tapis) | Propriété mécanique du tapis |
-| Pleine échelle du stick (vitesse ↔ profondeur) | `stick_full_scale_deg_per_s` | ESP32 (profil jeu), poussé au driver | Réglé par l’utilisateur depuis le hub |
+| Vitesse de marche de référence (§12) | — | ESP32 (profil jeu) | Mesurée depuis le hub ; sert de base aux pourcentages |
+| Pleine échelle du stick (vitesse ↔ profondeur) | `stick_full_scale_deg_per_s` | ESP32 (profil jeu, en % de la marche), poussé au driver | Réglé par l’utilisateur depuis le hub |
 | Injection maximale | `max_injection` | ESP32 (profil jeu), poussé au driver | Idem |
-| Sprint : activé, seuil, hystérésis, mode, impulsion | `sprint_*` | ESP32 (profil jeu), poussé au driver | Idem |
+| Sprint : activé, seuil, hystérésis (en % de la marche), mode, impulsion | `sprint_*` | ESP32 (profil jeu), poussé au driver | Idem |
 | Injection activée | `injection_enabled` | Driver | Interrupteur local de sécurité du PC |
 | Adresse de l’ESP32, port local | `esp32_host`, `local_udp_port` | Driver | Nécessaire pour joindre l’ESP32 |
 | Main ciblée, chemins d’axes, toucher forcé | `target_hand`, `stick_axis_paths`, `force_thumbstick_touch` | Driver | Dépend de la manette et de SteamVR |
@@ -599,6 +601,11 @@ Encore ouverts :
 8. **Découverte de l’ESP32 par le driver** : aujourd’hui `esp32_host` est
    saisi à la main. Une découverte mDNS ou par diffusion UDP éviterait cette
    étape ; elle n’est pas spécifiée ici.
+9. **Réglages de vitesse et de sprint (D-27, §12)** : seuils de la mesure de
+   marche (20 °/s, 12 %, 3 s + 3 s, 30 s) à calibrer sur le tapis (TST043) ;
+   chaîne hub → TC01 → driver à essayer de bout en bout (TST044). La
+   direction de montage du profil ESP32 n’est pas transmise par TC01 : le
+   driver garde son réglage `direction`.
 
 ## 11. Intégration et résultats sur carte
 
@@ -621,6 +628,145 @@ Pourquoi l’envoi immédiat : une trame UD01 sert à SteamVR à l’instant où
 elle arrive. Une ligne retardée de plus de 50 ms décrit un mouvement passé ;
 la rattraper ajouterait de la latence sans information utile. Les compteurs
 `ud01_skipped` et `ud01_send_fail` restent visibles dans `/api/live`.
+
+## 12. Réglage de la vitesse de marche et du sprint (D-27)
+
+Demande d’Extro du 14 décembre 2026 (U13, REQ032) : rendre les réglages du
+hub plus simples. Proposition implémentée sur la branche dédiée, à valider
+sur le tapis : SWR058, SWR059, TST043, TST044.
+
+### Constat de départ
+
+- L’onglet Jeu demandait une pleine échelle et un seuil de sprint en mm/s,
+  convertis avec le diamètre du rouleau. Le diamètre n’est pas mesuré
+  (50 mm par défaut) : à 100 °/s, il donnerait 0,2 km/h, sans rapport avec
+  la marche. Le driver, lui, raisonne en °/s au rouleau.
+- Le modèle n’avait ni mode de sprint, ni hystérésis, ni durée de clic : ces
+  champs partaient à 0 dans TC01, et le code du mode de sprint différait
+  entre l’ESP32 (« 0 maintien ») et le driver (`Pulse = 0`).
+- La chaîne TC01 n’était pas branchée de bout en bout : l’ESP32 ne
+  fournissait jamais de profil au serveur TCP, le drapeau `HUB_FLAG_DRIVER`
+  n’était jamais levé et le driver n’ouvrait pas la connexion. Les réglages
+  du hub n’avaient donc aucun effet en jeu.
+- Réglages actuels d’Extro dans `steamvr.vrsettings` : pleine échelle
+  120 °/s pour une marche d’environ 100 °/s, sprint en impulsion dès
+  110 °/s, relâché sous 99 °/s. Une rotation à la main fait des pics de
+  120 à 145 °/s.
+
+### Modèle : la marche est le joystick à fond, le sprint au-dessus
+
+La vitesse de marche, mesurée ou saisie, devient la référence et
+correspond au joystick à fond (100 %, précision d’Extro du 15 décembre
+2026). Le sprint en est un pourcentage, toujours au-dessus de 100 %, de
+sorte qu’une nouvelle mesure déplace tout ensemble :
+
+| Champ (hub et NVS) | Bornes | Défaut | Envoyé au driver (TC01) |
+| --- | --- | --- | --- |
+| `walk_speed_dps` : vitesse de marche = joystick à fond | 10 à 1000 °/s | 100 | `stick_full_scale` = marche |
+| `max_injection_permille` : inclinaison maximale | 0 à 1000 ‰ | 1000 | inchangé |
+| `sprint_enabled` | 0 ou 1 | 0 | inchangé |
+| `sprint_mode` : 0 un clic par sprint, 1 maintenu | 0 ou 1 | 0 | même codage que `SprintMode` du driver |
+| `sprint_start_pct` : début du sprint, au-dessus de la marche | 101 à 200 % | 110 | seuil = marche × % |
+| `sprint_hyst_pct` : hystérésis, sous le début | 1 à 50 % | 10 | hystérésis = marche × % |
+| `sprint_pulse_ms` : durée du clic | 20 à 1000 ms | 100 | inchangé |
+
+À la marche habituelle, le joystick est à fond ; le sprint commence au-delà
+(110 % par défaut) et se relâche à 100 % (hystérésis 10 %). Les bornes sont
+choisies pour que tout profil accepté par le hub soit dans les bornes du
+driver (2000 °/s au plus). Le seuil de sprint dépasse toujours la pleine
+échelle : le sprint se décide sur la vitesse mesurée, pas sur le joystick
+saturé ; le driver accepte désormais ce cas. Un début de sprint à 100 % ou
+moins est refusé par le hub, qui nomme le champ.
+
+Stockage : enregistrement NVS de schéma 2 (24 octets). Un enregistrement de
+schéma 1 garde la direction, le diamètre et l’injection maximale ; les
+champs de jeu repartent des défauts, car leurs valeurs en mm/s n’ont jamais
+été appliquées par un driver. Le format TC01 (`PROF`, 48 octets, schéma 1)
+ne change pas : seuls ses champs de sprint sont enfin remplis.
+
+### Mesure de la vitesse de marche par stabilisation
+
+Plutôt qu’une fenêtre fixe de 10 s, qui mélange le démarrage et la marche
+établie, la mesure attend que la vitesse se stabilise :
+
+1. Le bouton « Mesurer ma marche » appelle `POST /api/calib/start`.
+2. La tâche de service fournit la vitesse du rouleau à chaque publication
+   de `/api/live` (10 Hz), sans lecture I²C supplémentaire, en valeur
+   absolue (le sens dépend du montage).
+3. Sur une fenêtre glissante de 3 s (30 échantillons), le firmware calcule
+   la moyenne et le coefficient de variation (CV = écart-type / moyenne),
+   en entiers. Moyenne sous 20 °/s : « commencez à marcher ».
+4. Quand le CV reste sous 12 % pendant 3 s de plus, la mesure s’arrête. Le
+   résultat est la moyenne des 3 dernières secondes : tous ces échantillons
+   appartiennent à des fenêtres stables, la fin d’une accélération n’y entre
+   pas.
+5. Durée maximale 30 s. Si l’utilisateur a marché sans se stabiliser, la
+   fenêtre la plus régulière est proposée avec la mention « irrégulière » ;
+   sinon « aucune marche détectée ». Une vitesse invalide vide la fenêtre.
+6. Le résultat n’est enregistré que sur un clic (« Enregistrer 97 °/s ») :
+   une mesure ratée ne modifie rien.
+
+Retour visuel dans l’onglet Jeu : vitesse moyenne courante en grand,
+régularité (± x % pour un seuil de ± 12 %), barre de progression de la
+confirmation, message d’état et temps écoulé. Ces seuils sont des valeurs de
+départ : la variation propre à la foulée sur le tapis n’est pas encore
+mesurée (TST043).
+
+Ressources : un contexte statique d’environ 300 octets (fenêtre de 64
+entrées au plus), aucun tampon dynamique ni tâche (D-09). Le calcul tient
+dans une courte section critique de la tâche de service, sur 30 valeurs.
+
+### Onglet Jeu
+
+- Carte « Vitesse de marche » : bouton de mesure, annulation, résultat et
+  enregistrement en un clic.
+- Carte « Joystick » : vitesse de marche (= joystick à fond), inclinaison
+  maximale en %, et une échelle qui place la marche, le début et la fin du
+  sprint, avec la vitesse
+  en direct et l’inclinaison du joystick estimée.
+- Carte « Sprint » : activation, « Un clic par sprint » ou « Maintenu
+  pendant le sprint », début et hystérésis en curseurs avec leurs valeurs
+  en °/s (« relâché sous 100 °/s »), durée du clic en mode clic seulement.
+- Un refus du hub nomme le champ en clair, par exemple « hystérésis : elle
+  doit rester sous le début du sprint ».
+
+Coût en flash : environ 4 Ko gzip de plus pour la page et le script.
+
+### Chaîne vers le driver
+
+- L’ESP32 transmet le profil stocké au serveur TC01 au démarrage, puis à
+  chaque enregistrement (révision du hub → nouvelle génération). Le drapeau
+  `HUB_FLAG_DRIVER` suit la connexion TCP.
+- Le driver (`ConfigLink`, fil de réception) ouvre la connexion dès qu’une
+  session UD01 est confirmée, réessaie après 1 s, 2 s puis toutes les 5 s,
+  acquitte chaque `PROF`, n’applique un profil qu’à l’arrêt et journalise
+  chaque génération : « profil ESP32 7 en vigueur : pleine échelle
+  100.0 deg/s, injection max 1.00, sprint actif (seuil 110.0 deg/s, relâché
+  sous 100.0 deg/s, impulsion) ».
+- Le profil remplace la pleine échelle, l’injection maximale et le sprint
+  de `steamvr.vrsettings`. `injection_enabled`, la direction, la main et les
+  axes restent locaux. Sans profil pour la session (firmware sans TC01,
+  ESP32 redémarré), les valeurs de `steamvr.vrsettings` s’appliquent.
+- Le suivi du clic du joystick est activé dès que le récepteur l’est, pour
+  qu’un sprint activé depuis le hub fonctionne sans relancer SteamVR ; un
+  clic jamais pressé republie la valeur physique.
+- L’onglet Driver affiche la génération offerte et le dernier acquittement
+  (« profil 3 en attente : joueur en mouvement »).
+
+### Vérifications faites et restantes
+
+Faites, sur hôte : modèle, migration du schéma 1, formulaire, mesure de
+marche (marche régulière, sens inversé, marche irrégulière, absence de
+marche, trous de mesure, annulation), codec TC01 entre le C du firmware et
+le C++ du driver, et `ConfigLink` sur sockets locales (application à
+l’arrêt, report en mouvement puis second `PACK`, refus hors bornes,
+reconnexion, `PROF` d’une autre session, changement de session). Page
+vérifiée dans un navigateur avec des API simulées. Les fichiers du
+firmware ont été contrôlés par compilation syntaxique hôte, pas par un
+build ESP-IDF.
+
+Restent : build ESP-IDF et taille de l’application, essai sur la carte et
+le tapis (TST043), chaîne complète avec SteamVR et un jeu (TST044).
 
 ## Références
 

@@ -126,6 +126,7 @@ add_test(NAME hub_magnet_test_host COMMAND hub_magnet_test_host)
 set(HUB_CORE_DIR "${BENCH_COMPONENTS_DIR}/hub_core")
 add_library(hub_core STATIC
     "${HUB_CORE_DIR}/hub_profile.c"
+    "${HUB_CORE_DIR}/hub_calib.c"
     "${HUB_CORE_DIR}/hub_event.c"
     "${HUB_CORE_DIR}/hub_state.c"
 )
@@ -136,6 +137,9 @@ target_include_directories(hub_core PUBLIC
 add_executable(hub_core_component test_hub_core.c)
 target_link_libraries(hub_core_component PRIVATE hub_core)
 add_test(NAME hub_core_component COMMAND hub_core_component)
+add_executable(hub_calib_component test_hub_calib.c)
+target_link_libraries(hub_calib_component PRIVATE hub_core)
+add_test(NAME hub_calib_component COMMAND hub_calib_component)
 
 set(STATUS_INDICATOR_DIR "${BENCH_COMPONENTS_DIR}/status_indicator")
 add_library(status_indicator STATIC

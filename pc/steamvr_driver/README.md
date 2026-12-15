@@ -71,6 +71,8 @@ Le sprint n’agit que si l’injection est non nulle. Il est évalué par le th
 
 Ils se trouvent dans la section `driver_00treadmill` de `steamvr.vrsettings`. Les valeurs par défaut sont dans `package/00treadmill/resources/settings/default.vrsettings`. Le journal SteamVR (`vrserver.txt`, préfixe `[tapis]`) signale chaque valeur invalide ; le driver retient alors le choix sûr.
 
+**Profil du hub (D-27).** Quand l’ESP32 fournit un profil par le canal TC01 (TCP 8083, ouvert par le driver dès que le flux UD01 a une session confirmée), ce profil remplace `stick_full_scale_deg_per_s`, `max_injection` et les réglages `sprint_*`. Il n’est appliqué qu’à l’arrêt et chaque génération est journalisée (« profil ESP32 N en vigueur … »). `injection_enabled`, `direction`, la main et les axes restent ceux de `steamvr.vrsettings`. Sans profil pour la session (firmware sans TC01, ESP32 redémarré), les valeurs ci-dessous s’appliquent. Le suivi du clic du stick est activé dès que le récepteur l’est, pour qu’un sprint activé depuis le hub agisse sans relancer SteamVR.
+
 | Clé | Défaut | Rôle |
 | --- | --- | --- |
 | `esp32_host` | `""` | Adresse IPv4 littérale de l’ESP32. Vide : récepteur fermé, vitesse nulle |
@@ -105,7 +107,7 @@ cmake --build work/build-pc
 ctest --test-dir work/build-pc --output-on-failure
 ```
 
-Dix suites passent : cinq pour le cœur, et `test_stick_injector`, `test_driver_settings`, `test_vtable_patch`, `test_sprint`, `test_input_hook` pour le driver. Le dossier prêt à enregistrer est créé dans `work/build-pc/steamvr_driver/00treadmill/`.
+Les suites du cœur (dont `test_config_interop` et `test_config_link`, ce dernier sur sockets locales, hors Windows) passent, ainsi que `test_stick_injector`, `test_driver_settings`, `test_vtable_patch`, `test_sprint` et `test_input_hook` pour le driver. Le dossier prêt à enregistrer est créé dans `work/build-pc/steamvr_driver/00treadmill/`.
 
 Pour la DLL Windows, utiliser MSVC x64. Vérifié le 14 décembre 2026 sur le poste d’Extro : MSVC 19.44, Release, `/W4 /WX`, neuf tests sur neuf ; la DLL ne dépend que de `KERNEL32` et `WS2_32`.
 

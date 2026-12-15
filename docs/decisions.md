@@ -444,3 +444,29 @@ rattrapage, console silencieuse et fusion demandés par Extro.
 Restent ouverts : AGC lu à 128 (maximum en 3,3 V) à vérifier avec plusieurs
 aimants (TST037), canal TCP TC01 non mesuré (TST038), procédures TST032 à
 TST042 non exécutées en entier. Détail : `hub-configuration.md` §11.
+
+## D-27 — Réglage de la vitesse et du sprint relatif à la marche
+
+**Proposition du 14 décembre 2026, en réponse à U13, à valider par
+l’utilisateur.** Détail : [hub de configuration](conception-detaillee/hub-configuration.md),
+§12 ; REQ032, SWR058, SWR059, TST043, TST044.
+
+- **Référence** : la vitesse de marche de l’utilisateur, en °/s au rouleau,
+  correspond au joystick à fond (100 %, précision d’Extro du 15 décembre
+  2026). Le début du sprint, toujours au-dessus de 100 %, et son hystérésis
+  sont des pourcentages de cette vitesse (défauts 110 % et 10 %). Le
+  diamètre du rouleau n’intervient plus dans le gain.
+- **Mesure** : détection de stabilisation plutôt qu’une fenêtre fixe de
+  10 s. Fenêtre glissante de 3 s, coefficient de variation sous 12 %
+  pendant 3 s de plus, 30 s au plus, fenêtre la plus régulière proposée en
+  cas d’échec. Enregistrement sur action de l’utilisateur seulement.
+- **Sprint** : mode « un clic par sprint » ou « maintenu », durée du clic
+  réglable ; le début est toujours au-dessus de la pleine échelle (101 à
+  200 %), un début à 100 % ou moins est refusé.
+- **Chaîne** : profil NVS de schéma 2 (schéma 1 migré), TC01 inchangé dans
+  son format, client TC01 dans le driver ; profil appliqué à l’arrêt,
+  `injection_enabled` local, retour à `steamvr.vrsettings` sans profil.
+
+Restent à valider : les seuils de la mesure sur le tapis (TST043) et la
+chaîne complète en jeu (TST044). Rien n’est fusionné ni flashé sans
+l’accord de l’utilisateur.

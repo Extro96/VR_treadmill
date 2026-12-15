@@ -2,7 +2,8 @@
 //
 // One process-wide instance, static storage only. Threads:
 //   * receiver thread: owns the UdpReceiver (US01 subscription renewed every second) and feeds
-//     each datagram to the Pipeline under g_pipeline_mutex;
+//     each datagram to the Pipeline under g_pipeline_mutex; it also owns the TC01 link
+//     (ConfigLink, TCP 8083) that receives the game profile stored in the ESP32 (D-24, D-27);
 //   * republish thread: own cadence (republish_hz), runs input_hook_tick() and the optional
 //     debug treadmill device; it is also the D-21 watchdog, since the injection is recomputed
 //     from the arrival time of the last fresh measurement at every tick;
@@ -17,6 +18,7 @@
 // The core headers come before <windows.h> (platform_thread.hpp): the firmware's bench_types.h
 // defines TRUE/FALSE unconditionally, while minwindef.h only defines them when absent.
 #include "treadmill/clock.hpp"
+#include "treadmill/config_link.hpp"
 #include "treadmill/pipeline.hpp"
 #include "treadmill/udp_receiver.hpp"
 #include "treadmill_driver/driver_settings.hpp"
@@ -114,6 +116,34 @@ std::atomic<bool> g_running{false};
 PlatformThread g_receiver_thread;
 PlatformThread g_republish_thread;
 
+// Game profile received from the ESP32 over TC01 (SWR050). Guarded by g_pipeline_mutex. While
+// no profile is active for the current UD01 session, the steamvr.vrsettings values apply. The
+// profile only carries values: injection_enabled stays local, so it can never enable injection.
+struct GameOverride {
+    bool active = false;
+    std::uint32_t generation = 0;
+    double full_scale_deg_per_s = 0.0;
+    double max_injection = 1.0;
+    SprintConfig sprint{};
+    std::uint64_t version = 0; // +1 per change, read by the republish thread for the sprint
+};
+GameOverride g_game;
+treadmill::config::ConfigLink g_config_link; // receiver thread only
+std::uint64_t g_sprint_version = 0;          // republish thread only
+
+// Injection with the profile in force. Caller holds g_pipeline_mutex (for g_game).
+double injection_with_game(bool stop, std::int32_t speed) noexcept {
+    if (!g_game.active) {
+        return injection_from_output(g_settings.injector, stop, speed);
+    }
+    InjectorConfig config{};
+    config.enabled = g_settings.injector.enabled; // local switch, never from the ESP32
+    config.direction = g_settings.injector.direction;
+    config.full_scale_deg_per_s = g_game.full_scale_deg_per_s;
+    config.max_injection = g_game.max_injection;
+    return injection_from_output(config, stop, speed);
+}
+
 // Sprint: evaluated by the republish thread only; published for the hooks with a timestamp, so
 // that a stalled republish thread can never leave the click pressed (50 ms freshness).
 SprintController g_sprint;
@@ -126,13 +156,10 @@ double injection_now(void*) noexcept {
     if (g_pipeline.stop_requested()) {
         return 0.0;
     }
-    std::int32_t speed = 0;
-    {
-        std::lock_guard<std::mutex> lock(g_pipeline_mutex);
-        speed = g_pipeline.output(treadmill::monotonic_now_us()).angular_mdeg_per_s;
-    }
+    std::lock_guard<std::mutex> lock(g_pipeline_mutex);
+    const std::int32_t speed = g_pipeline.output(treadmill::monotonic_now_us()).angular_mdeg_per_s;
     // Stop read again after the speed: a stop raised meanwhile still wins.
-    return injection_from_output(g_settings.injector, g_pipeline.stop_requested(), speed);
+    return injection_with_game(g_pipeline.stop_requested(), speed);
 }
 
 bool stop_flag(void*) noexcept {
@@ -156,12 +183,17 @@ void update_sprint() noexcept {
     const std::uint64_t now = treadmill::monotonic_now_us();
     const bool stop = g_pipeline.stop_requested();
     std::int32_t speed = 0;
+    bool injecting = false;
     {
         std::lock_guard<std::mutex> lock(g_pipeline_mutex);
         speed = g_pipeline.output(now).angular_mdeg_per_s;
+        injecting = injection_with_game(stop, speed) != 0.0;
+        if (g_game.version != g_sprint_version) {
+            g_sprint_version = g_game.version; // a new profile only lands at a stop (SWR050)
+            g_sprint.configure(g_game.active ? g_game.sprint : g_settings.sprint);
+        }
     }
     const double forward = (g_settings.injector.direction < 0 ? -1.0 : 1.0) * static_cast<double>(speed) / 1000.0;
-    const bool injecting = injection_from_output(g_settings.injector, stop, speed) != 0.0;
     const bool press = g_sprint.update(now, stop || !injecting, forward);
     g_sprint_press.store(press, std::memory_order_release);
     g_sprint_stamp_us.store(now, std::memory_order_release);
@@ -261,6 +293,104 @@ void datagram_sink(void*, const std::uint8_t* data, std::size_t size, std::uint6
     (void)g_pipeline.ingest(data, size, arrival_us);
 }
 
+// --- TC01 game profile ------------------------------------------------------------------------
+
+const char* verdict_text(treadmill::config::Verdict v) noexcept {
+    switch (v) {
+    case treadmill::config::Verdict::Applied:
+        return "applique";
+    case treadmill::config::Verdict::DeferredInMotion:
+        return "differe : joueur en mouvement, application au prochain arret";
+    case treadmill::config::Verdict::RejectedBounds:
+        return "refuse : valeur hors bornes, profil precedent conserve";
+    case treadmill::config::Verdict::UnknownSchema:
+        return "refuse : schema inconnu, profil precedent conserve";
+    }
+    return "?";
+}
+
+// Copies the link's active profile into g_game (receiver thread) and logs it.
+void refresh_game() noexcept {
+    GameOverride next{};
+    if (g_config_link.has_active()) {
+        const treadmill::config::GameProfile& p = g_config_link.active();
+        next.active = true;
+        next.generation = p.generation;
+        next.full_scale_deg_per_s = static_cast<double>(p.stick_full_scale_mdeg_per_s) / 1000.0;
+        next.max_injection = static_cast<double>(p.max_injection_permille) / 1000.0;
+        next.sprint.enabled = p.sprint_enabled && p.sprint_threshold_mdeg_per_s > 0;
+        next.sprint.threshold_deg_per_s = static_cast<double>(p.sprint_threshold_mdeg_per_s) / 1000.0;
+        next.sprint.hysteresis_deg_per_s = static_cast<double>(p.sprint_hysteresis_mdeg_per_s) / 1000.0;
+        next.sprint.mode = p.sprint_mode == 1 ? SprintMode::Hold : SprintMode::Pulse;
+        next.sprint.pulse_us = p.sprint_pulse_ms != 0 ? static_cast<std::uint64_t>(p.sprint_pulse_ms) * 1000u : 100000u;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_pipeline_mutex);
+        if (next.active == g_game.active && next.generation == g_game.generation) {
+            return;
+        }
+        next.version = g_game.version + 1;
+        g_game = next;
+    }
+    char line[240];
+    if (next.active) {
+        std::snprintf(line, sizeof(line),
+                      "profil ESP32 %u en vigueur : pleine echelle %.1f deg/s, injection max %.2f, sprint %s "
+                      "(seuil %.1f deg/s, relache sous %.1f deg/s, %s)",
+                      next.generation, next.full_scale_deg_per_s, next.max_injection,
+                      next.sprint.enabled ? "actif" : "inactif", next.sprint.threshold_deg_per_s,
+                      next.sprint.threshold_deg_per_s - next.sprint.hysteresis_deg_per_s, to_string(next.sprint.mode));
+    } else {
+        std::snprintf(line, sizeof(line), "aucun profil ESP32 pour cette session : reglages steamvr.vrsettings");
+    }
+    driver_log(line);
+}
+
+void step_config_link() noexcept {
+    const std::uint64_t now = treadmill::monotonic_now_us();
+    treadmill::config::LinkInputs in{};
+    in.now_us = now;
+    {
+        std::lock_guard<std::mutex> lock(g_pipeline_mutex);
+        in.session_known = g_pipeline.has_session();
+        in.session = g_pipeline.session();
+        in.in_motion = g_pipeline.output(now).angular_mdeg_per_s != 0;
+    }
+    treadmill::config::LinkReport report{};
+    g_config_link.step(in, report);
+    bool changed = false;
+    char line[160];
+    for (std::size_t i = 0; i < report.count; ++i) {
+        switch (report.events[i]) {
+        case treadmill::config::LinkEvent::Connected:
+            driver_log("canal de configuration TC01 connecte (TCP 8083)");
+            break;
+        case treadmill::config::LinkEvent::Disconnected:
+            driver_log("canal de configuration TC01 perdu : profil en vigueur conserve, nouvel essai");
+            break;
+        case treadmill::config::LinkEvent::ProfileAcked:
+            std::snprintf(line, sizeof(line), "profil ESP32 %u %s", report.acks[i].generation,
+                          verdict_text(report.acks[i].verdict));
+            driver_log(line);
+            changed = true;
+            break;
+        case treadmill::config::LinkEvent::DeferredApplied:
+            std::snprintf(line, sizeof(line), "profil ESP32 %u applique a l'arret", report.acks[i].generation);
+            driver_log(line);
+            changed = true;
+            break;
+        case treadmill::config::LinkEvent::SessionReset:
+            changed = true;
+            break;
+        case treadmill::config::LinkEvent::None:
+            break;
+        }
+    }
+    if (changed) {
+        refresh_game();
+    }
+}
+
 void receiver_main(void*) noexcept {
     treadmill::UdpReceiverConfig config{};
     config.host_ipv4 = g_settings.host_ipv4;
@@ -287,7 +417,9 @@ void receiver_main(void*) noexcept {
         // Bounded wait so that shutdown and the 1 s renewal are never delayed long.
         (void)g_receiver.wait_readable(5000u);
         (void)g_receiver.poll(&datagram_sink, nullptr);
+        step_config_link();
     }
+    g_config_link.close();
     g_receiver.close();
 }
 
@@ -361,7 +493,13 @@ public:
         }
 
         g_sprint.configure(g_settings.sprint);
-        if (g_settings.injector.track_click) {
+        if (g_settings.receiver_enabled) {
+            // The ESP32 may enable the sprint later through its profile: track the click from
+            // the start (a click that is never pressed republishes the physical value only).
+            g_settings.injector.track_click = true;
+            g_config_link.configure(g_settings.host_ipv4);
+        }
+        if (g_settings.sprint.enabled) {
             char sprint_line[160];
             std::snprintf(sprint_line, sizeof(sprint_line), "sprint : seuil %.1f deg/s, mode %s",
                           g_settings.sprint.threshold_deg_per_s, to_string(g_settings.sprint.mode));

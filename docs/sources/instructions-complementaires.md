@@ -147,3 +147,30 @@ configuration TCP 8083 ouvert par le driver, sans trafic en régime établi
 (SWR052, SWR053). Fusion de la PR 2 demandée. Le reste de la table D-24 et
 les points listés comme ouverts dans la conception (§10) restent à valider.
 
+
+## U13 — Réglages de la vitesse et du sprint dans le hub
+
+Texte utilisateur exact, 14 décembre 2026 :
+
+> Dans les taches restantes, il y a quand même une partie à refaire sur la page web pour rendre les paramétrage plus user friendly :
+>
+> * Un bouton qui lance un enregistrement sur 10sec pour calculer la vitesse moyenne de l'utilisateur (Pour déterminer le 100% du joystick)
+>    * Ou peut-être une fonction plus intelligente qui attend que la vitesse moyenne se stabilise pour l'enregistrer
+> * Un bouton qui permet de setter si le driver clique ou reste appuyé pour sprinter
+> * La paramétrage des hystérysis de sprint
+> * Valeur de début du sprint (% par rapport à la vitesse de marche ?)
+
+Autorité produit : utilisateur pour le besoin (REQ032). Le mécanisme
+(détection de stabilisation, pourcentages de la vitesse de marche, schéma 2
+du profil, client TC01 dans le driver) est une proposition (D-27, SWR058,
+SWR059) à valider sur le tapis.
+
+## U14 — Précision sur la pleine échelle
+
+Texte utilisateur exact, 15 décembre 2026, à propos de D-27 :
+
+> Joystick à fond c'est 100%, le sprint est forcément au dessus
+
+Autorité produit : utilisateur. La vitesse de marche mesurée correspond au
+joystick à fond ; le réglage de pleine échelle en pourcentage est retiré ;
+le début du sprint est borné de 101 à 200 % (SWR059, D-27).

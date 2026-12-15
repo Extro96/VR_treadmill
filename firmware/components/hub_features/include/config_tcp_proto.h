@@ -36,10 +36,11 @@ typedef enum {
 
 uint32_t config_tcp_crc32(const uint8_t *data, size_t size);
 
-/* Encodes a PROF from the stored treadmill profile. The stick full scale is sent in
- * mdeg/s at the roller: full_scale_mm_s * 360 / (pi * diameter). Sprint is enabled when
- * its threshold is nonzero (hold mode, no pulse) until the model gains sprint fields.
- * Returns CONFIG_TCP_PROF_BYTES, or 0 on bad arguments. */
+/* Encodes a PROF from the stored profile (schema 2 model, D-27). Speeds are sent in mdeg/s at
+ * the roller, derived from the walking speed: full scale = walk (100 %),
+ * sprint threshold = walk * sprint_start_pct / 100, hysteresis = walk * sprint_hyst_pct / 100.
+ * sprint_mode: 0 pulse (click), 1 hold, as treadmill_driver::SprintMode.
+ * Returns CONFIG_TCP_PROF_BYTES, or 0 on bad arguments or an invalid profile. */
 size_t config_tcp_encode_prof(uint64_t session, uint32_t generation,
                               const hub_treadmill_profile_t *profile, uint8_t *out, size_t capacity);
 

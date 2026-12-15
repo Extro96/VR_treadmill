@@ -18,6 +18,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hub_calib.h"
 #include "hub_event.h"
 #include "hub_http.h"
 #include "hub_profile.h"
@@ -50,6 +51,58 @@ static uint64_t session;      /* UD01 session, new at each boot. */
 static uint32_t ud01_sequence; /* Acquisition task only. */
 static ud01_ring_t ud01_ring;  /* Acquisition -> UDP task, lock-free. */
 static TaskHandle_t udp_task;  /* Woken by each published row. */
+static uint32_t pushed_revision; /* Hub profile revision handed to TC01 (0 = none yet). */
+
+/* Walking speed calibration (SWR058): fed by the service task at the live cadence,
+ * started, cancelled and read by httpd. A short spinlock guards the context. */
+static portMUX_TYPE calib_lock = portMUX_INITIALIZER_UNLOCKED;
+static hub_calib_t calib;
+static uint64_t calib_fed_us; /* published_us of the last fed snapshot */
+
+static int prv_calib_start(void)
+{
+    uint64_t now_us = (uint64_t)esp_timer_get_time();
+    taskENTER_CRITICAL(&calib_lock);
+    hub_calib_start(&calib, NULL, now_us);
+    taskEXIT_CRITICAL(&calib_lock);
+    return 0;
+}
+
+static int prv_calib_cancel(void)
+{
+    taskENTER_CRITICAL(&calib_lock);
+    hub_calib_cancel(&calib);
+    taskEXIT_CRITICAL(&calib_lock);
+    return 0;
+}
+
+static int prv_calib_json(char* buf, unsigned len)
+{
+    hub_calib_status_t st;
+    taskENTER_CRITICAL(&calib_lock);
+    hub_calib_status(&calib, &st);
+    taskEXIT_CRITICAL(&calib_lock);
+    return hub_calib_to_json(&st, buf, len);
+}
+
+static void prv_driver_info(hub_http_driver_info_t* out)
+{
+    out->generation = config_tcp_generation();
+    out->ack_generation = config_tcp_last_ack_generation();
+    out->ack_verdict = config_tcp_last_ack_verdict();
+}
+
+/* A new profile revision saved by the hub becomes the next TC01 generation (SWR049). */
+static void prv_push_profile(void)
+{
+    hub_treadmill_profile_t profile;
+    uint32_t revision = 0U;
+    if (hub_http_profile_snapshot(&profile, &revision) && (revision != pushed_revision))
+    {
+        config_tcp_profile_changed(&profile);
+        pushed_revision = revision;
+    }
+}
 
 /* UD01 sender: one datagram per produced row, at its slot, newest only. */
 static void prv_udp_task(void* arg)
@@ -136,6 +189,16 @@ static void prv_update_live(bench_app_t* app)
     taskENTER_CRITICAL(&live_lock);
     live = next;
     taskEXIT_CRITICAL(&live_lock);
+
+    /* One calibration sample per new publication, at the 10 Hz live cadence. */
+    if (live_copy.published_us != calib_fed_us)
+    {
+        calib_fed_us = live_copy.published_us;
+        taskENTER_CRITICAL(&calib_lock);
+        hub_calib_feed(&calib, live_copy.published_us, live_copy.rotation.speed_valid,
+                       live_copy.rotation.speed_mdeg_per_second);
+        taskEXIT_CRITICAL(&calib_lock);
+    }
 }
 
 /* GET /api/live (httpd task): integers only, the page formats them. */
@@ -255,6 +318,12 @@ int32_t hub_app_start(void)
 
     /* Hub HTTP owns port 80; the captive portal adds its routes to it. */
     hub_http_set_live_provider(prv_live_json);
+    {
+        static const hub_http_calib_ops_t calib_ops = {prv_calib_json, prv_calib_start, prv_calib_cancel};
+        hub_calib_init(&calib);
+        hub_http_set_calib_ops(&calib_ops);
+    }
+    hub_http_set_driver_provider(prv_driver_info);
     if (hub_http_start() != 0)
     {
         ret = -1;
@@ -314,6 +383,7 @@ void hub_app_step(bench_app_t* app, uint64_t now_us)
     inputs.station_up = (hub_state_flags() & HUB_FLAG_STA_CONNECTED) != 0U;
     inputs.subscribed = udp_stream_subscriber(&inputs.subscriber_ipv4);
     inputs.session = session;
+    prv_push_profile();
     config_tcp_poll(&inputs);
 
     if (now_us >= next_led_us)

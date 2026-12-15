@@ -16,12 +16,17 @@ namespace {
 constexpr std::uint64_t kSession = 0xA1B2C3D4E5F60718ull;
 
 void test_firmware_prof_decodes_on_pc() {
-    hub_treadmill_profile_t t{};
-    t.direction = HUB_DIRECTION_NORMAL;
-    t.roller_diameter_um = 50'000; // 50 mm
-    t.full_scale_mm_s = 2'000;
+    hub_settings_t defaults;
+    hub_settings_defaults(&defaults);
+    hub_treadmill_profile_t t = defaults.treadmill;
+    // Walk 100 deg/s = full stick (U13), sprint from 110 %, released under 99 %.
+    t.walk_speed_dps = 100;
     t.max_injection_permille = 900;
-    t.sprint_threshold_mm_s = 1'500;
+    t.sprint_enabled = true;
+    t.sprint_mode = HUB_SPRINT_PULSE;
+    t.sprint_start_pct = 110;
+    t.sprint_hyst_pct = 11;
+    t.sprint_pulse_ms = 100;
     std::array<std::uint8_t, CONFIG_TCP_BUFFER_BYTES> buf{};
     CHECK_EQ(config_tcp_encode_prof(kSession, 3, &t, buf.data(), buf.size()), kProfBytes);
     std::uint64_t session = 0;
@@ -30,10 +35,46 @@ void test_firmware_prof_decodes_on_pc() {
     CHECK_EQ(session, kSession);
     CHECK_EQ(g.generation, 3);
     CHECK_EQ(g.max_injection_permille, 900);
-    // 2000 mm/s on a 50 mm roller: 360 * 2000 / (pi * 50) = 4583.66 deg/s
-    CHECK(g.stick_full_scale_mdeg_per_s > 4'583'000u && g.stick_full_scale_mdeg_per_s < 4'584'500u);
+    CHECK_EQ(g.stick_full_scale_mdeg_per_s, 100'000);
     CHECK(g.sprint_enabled);
-    CHECK(g.sprint_threshold_mdeg_per_s < g.stick_full_scale_mdeg_per_s);
+    CHECK_EQ(g.sprint_mode, 0); // pulse, as treadmill_driver::SprintMode::Pulse
+    CHECK_EQ(g.sprint_threshold_mdeg_per_s, 110'000);
+    CHECK_EQ(g.sprint_hysteresis_mdeg_per_s, 11'000);
+    CHECK_EQ(g.sprint_pulse_ms, 100);
+    CHECK(within_bounds(g));
+
+    t.sprint_mode = HUB_SPRINT_HOLD;
+    t.sprint_enabled = false;
+    t.sprint_start_pct = 150;
+    CHECK_EQ(config_tcp_encode_prof(kSession, 4, &t, buf.data(), buf.size()), kProfBytes);
+    CHECK(decode_prof(buf.data(), kProfBytes, session, g) == DecodeStatus::Ok);
+    CHECK(!g.sprint_enabled);
+    CHECK_EQ(g.sprint_mode, 1);
+    CHECK_EQ(g.sprint_threshold_mdeg_per_s, 150'000);
+    CHECK(within_bounds(g));
+
+    // Every profile the hub accepts is within the driver's bounds (extremes of each range).
+    t.walk_speed_dps = HUB_WALK_MAX_DPS;
+    t.sprint_start_pct = HUB_SPRINT_START_MAX_PCT;
+    t.sprint_hyst_pct = HUB_SPRINT_HYST_MAX_PCT;
+    t.sprint_pulse_ms = HUB_SPRINT_PULSE_MAX_MS;
+    t.max_injection_permille = 1000;
+    CHECK_EQ(config_tcp_encode_prof(kSession, 5, &t, buf.data(), buf.size()), kProfBytes);
+    CHECK(decode_prof(buf.data(), kProfBytes, session, g) == DecodeStatus::Ok);
+    CHECK(within_bounds(g));
+    t.walk_speed_dps = HUB_WALK_MIN_DPS;
+    t.sprint_start_pct = HUB_SPRINT_START_MIN_PCT;
+    t.sprint_hyst_pct = HUB_SPRINT_HYST_MIN_PCT;
+    t.sprint_pulse_ms = HUB_SPRINT_PULSE_MIN_MS;
+    t.max_injection_permille = 0;
+    CHECK_EQ(config_tcp_encode_prof(kSession, 6, &t, buf.data(), buf.size()), kProfBytes);
+    CHECK(decode_prof(buf.data(), kProfBytes, session, g) == DecodeStatus::Ok);
+    CHECK(within_bounds(g));
+
+    // Invalid model or arguments: nothing is encoded.
+    t.sprint_hyst_pct = t.sprint_start_pct;
+    CHECK_EQ(config_tcp_encode_prof(kSession, 7, &t, buf.data(), buf.size()), 0);
+    t = defaults.treadmill;
     CHECK_EQ(config_tcp_encode_prof(kSession, 0, &t, buf.data(), buf.size()), 0);
     CHECK_EQ(config_tcp_encode_prof(0, 1, &t, buf.data(), buf.size()), 0);
 }

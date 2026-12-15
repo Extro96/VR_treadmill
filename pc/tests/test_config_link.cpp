@@ -133,7 +133,7 @@ void test_profile_applied_when_stopped_and_deferred_in_motion() {
     CHECK(esp.read_pack(gen, verdict));
     CHECK(gen == 1 && verdict == CONFIG_TCP_VERDICT_APPLIED);
     CHECK(link.has_active());
-    CHECK_EQ(link.active().stick_full_scale_mdeg_per_s, 120'000);
+    CHECK_EQ(link.active().stick_full_scale_mdeg_per_s, 100'000);
     CHECK_EQ(link.active().sprint_threshold_mdeg_per_s, 110'000);
 
     // Moving: deferred, the active profile does not change until the stop.
@@ -151,7 +151,7 @@ void test_profile_applied_when_stopped_and_deferred_in_motion() {
     CHECK(ack.generation == 2 && ack.verdict == Verdict::Applied);
     CHECK(esp.read_pack(gen, verdict));
     CHECK(gen == 2 && verdict == CONFIG_TCP_VERDICT_APPLIED);
-    CHECK_EQ(link.active().stick_full_scale_mdeg_per_s, 108'000);
+    CHECK_EQ(link.active().stick_full_scale_mdeg_per_s, 90'000);
 }
 
 void test_reconnects_and_session_reset() {

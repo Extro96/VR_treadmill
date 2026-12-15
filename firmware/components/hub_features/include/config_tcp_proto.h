@@ -37,7 +37,7 @@ typedef enum {
 uint32_t config_tcp_crc32(const uint8_t *data, size_t size);
 
 /* Encodes a PROF from the stored profile (schema 2 model, D-27). Speeds are sent in mdeg/s at
- * the roller, derived from the walking speed: full scale = walk * full_scale_pct / 100,
+ * the roller, derived from the walking speed: full scale = walk (100 %),
  * sprint threshold = walk * sprint_start_pct / 100, hysteresis = walk * sprint_hyst_pct / 100.
  * sprint_mode: 0 pulse (click), 1 hold, as treadmill_driver::SprintMode.
  * Returns CONFIG_TCP_PROF_BYTES, or 0 on bad arguments or an invalid profile. */

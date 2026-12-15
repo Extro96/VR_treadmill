@@ -27,8 +27,8 @@ static void test_profile(void)
     hub_settings_defaults(&s);
     CHECK(hub_treadmill_profile_validate(&s.treadmill) == HUB_PROFILE_OK);
     CHECK(!hub_wifi_credentials_present(&s.wifi));
-    /* Defaults: 100 deg/s walk, full scale 120 %, sprint off, pulse, 110 % with 10 % hysteresis. */
-    CHECK(hub_profile_full_scale_mdeg_s(&s.treadmill) == 120000u);
+    /* Defaults: 100 deg/s walk = full stick, sprint off, pulse, 110 % with 10 % hysteresis. */
+    CHECK(hub_profile_full_scale_mdeg_s(&s.treadmill) == 100000u);
     CHECK(hub_profile_sprint_start_mdeg_s(&s.treadmill) == 110000u);
     CHECK(hub_profile_sprint_hyst_mdeg_s(&s.treadmill) == 10000u);
     CHECK(!s.treadmill.sprint_enabled && s.treadmill.sprint_mode == HUB_SPRINT_PULSE);
@@ -44,14 +44,17 @@ static void test_profile(void)
     CHECK(blob[0] == HUB_PROFILE_SCHEMA_VERSION);
     CHECK(hub_treadmill_profile_decode(blob, sizeof(blob), &out) == HUB_PROFILE_OK);
     CHECK(out.direction == s.treadmill.direction && out.roller_diameter_um == s.treadmill.roller_diameter_um &&
-          out.walk_speed_dps == 97u && out.full_scale_pct == 120u &&
+          out.walk_speed_dps == 97u &&
           out.max_injection_permille == s.treadmill.max_injection_permille && out.sprint_enabled &&
           out.sprint_mode == HUB_SPRINT_HOLD && out.sprint_start_pct == 115u && out.sprint_hyst_pct == 12u &&
           out.sprint_pulse_ms == 150u);
-    CHECK(hub_profile_full_scale_mdeg_s(&out) == 116400u); /* 97 * 1.2 */
+    CHECK(hub_profile_full_scale_mdeg_s(&out) == 97000u); /* the walk is the full stick */
     blob[22] = 1u;                                         /* reserved */
     CHECK(hub_treadmill_profile_decode(blob, sizeof(blob), &out) == HUB_PROFILE_ERR_SCHEMA);
     blob[22] = 0u;
+    blob[10] = 120u;                                       /* reserved (no full scale field) */
+    CHECK(hub_treadmill_profile_decode(blob, sizeof(blob), &out) == HUB_PROFILE_ERR_SCHEMA);
+    blob[10] = 0u;
     blob[0] = 99u;
     CHECK(hub_treadmill_profile_decode(blob, sizeof(blob), &out) == HUB_PROFILE_ERR_SCHEMA);
     CHECK(hub_treadmill_profile_decode(blob, 21u, &out) == HUB_PROFILE_ERR_SCHEMA);
@@ -63,14 +66,15 @@ static void test_profile(void)
     out = s.treadmill;
     out.walk_speed_dps = 5u;
     CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "walk_speed_dps") == 0);
+    /* The sprint starts above the walk (the full stick): 100 % is refused, 101 % accepted. */
     out = s.treadmill;
-    out.full_scale_pct = 99u;
-    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "full_scale_pct") == 0);
-    out = s.treadmill;
-    out.sprint_start_pct = 60u;
+    out.sprint_start_pct = 100u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "sprint_start_pct") == 0);
+    out.sprint_start_pct = 101u;
+    CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_OK);
     out.sprint_hyst_pct = 50u;
     CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_OK);
-    out.sprint_start_pct = 50u;
+    out.sprint_hyst_pct = 51u;
     CHECK(hub_treadmill_profile_check(&out, &field) == HUB_PROFILE_ERR_RANGE && strcmp(field, "sprint_hyst_pct") == 0);
     out = s.treadmill;
     out.sprint_pulse_ms = 10u;
@@ -101,7 +105,7 @@ static void test_profile_v1_migration(void)
     CHECK(hub_treadmill_profile_decode(v1, sizeof(v1), &out) == HUB_PROFILE_OK);
     CHECK(out.direction == HUB_DIRECTION_REVERSED && out.max_injection_permille == 900u &&
           out.roller_diameter_um == 60000u);
-    CHECK(out.walk_speed_dps == 100u && out.full_scale_pct == 120u && !out.sprint_enabled);
+    CHECK(out.walk_speed_dps == 100u && out.sprint_start_pct == 110u && !out.sprint_enabled);
     v1[4] = 0u; v1[5] = 0u;           /* diameter 0: refused */
     CHECK(hub_treadmill_profile_decode(v1, sizeof(v1), &out) == HUB_PROFILE_ERR_RANGE);
 }

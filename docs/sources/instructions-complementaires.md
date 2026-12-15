@@ -164,3 +164,13 @@ Autorité produit : utilisateur pour le besoin (REQ032). Le mécanisme
 (détection de stabilisation, pourcentages de la vitesse de marche, schéma 2
 du profil, client TC01 dans le driver) est une proposition (D-27, SWR058,
 SWR059) à valider sur le tapis.
+
+## U14 — Précision sur la pleine échelle
+
+Texte utilisateur exact, 15 décembre 2026, à propos de D-27 :
+
+> Joystick à fond c'est 100%, le sprint est forcément au dessus
+
+Autorité produit : utilisateur. La vitesse de marche mesurée correspond au
+joystick à fond ; le réglage de pleine échelle en pourcentage est retiré ;
+le début du sprint est borné de 101 à 200 % (SWR059, D-27).

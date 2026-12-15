@@ -10,10 +10,9 @@ void hub_settings_defaults(hub_settings_t *settings)
     memset(settings, 0, sizeof(*settings));
     settings->treadmill.direction = HUB_DIRECTION_NORMAL;
     settings->treadmill.roller_diameter_um = 50000u;
-    /* Measured by hand on the bench on 14 December 2026: about 100 deg/s at a steady walk,
-     * full scale 120 deg/s, sprint from 110 deg/s. A calibration replaces the walk speed. */
+    /* Walk measured by hand on the bench on 14 December 2026: about 100 deg/s. The walk is
+     * the full stick (U13); a calibration replaces it. Sprint from 110 %, released at 100 %. */
     settings->treadmill.walk_speed_dps = 100u;
-    settings->treadmill.full_scale_pct = 120u;
     settings->treadmill.max_injection_permille = 1000u;
     settings->treadmill.sprint_enabled = false;
     settings->treadmill.sprint_mode = HUB_SPRINT_PULSE;
@@ -42,8 +41,6 @@ hub_profile_status_t hub_treadmill_profile_check(const hub_treadmill_profile_t *
         bad = "roller_diameter_um";
     } else if (!in_range(p->walk_speed_dps, HUB_WALK_MIN_DPS, HUB_WALK_MAX_DPS)) {
         bad = "walk_speed_dps";
-    } else if (!in_range(p->full_scale_pct, HUB_FULL_SCALE_MIN_PCT, HUB_FULL_SCALE_MAX_PCT)) {
-        bad = "full_scale_pct";
     } else if (p->max_injection_permille > 1000u) {
         bad = "max_injection_permille";
     } else if (p->sprint_mode != HUB_SPRINT_PULSE && p->sprint_mode != HUB_SPRINT_HOLD) {
@@ -75,7 +72,7 @@ static uint32_t pct_of_walk_mdeg(const hub_treadmill_profile_t *p, uint16_t pct)
 
 uint32_t hub_profile_full_scale_mdeg_s(const hub_treadmill_profile_t *p)
 {
-    return pct_of_walk_mdeg(p, p == NULL ? 0u : p->full_scale_pct);
+    return pct_of_walk_mdeg(p, 100u); /* the walk is the full stick (U13) */
 }
 
 uint32_t hub_profile_sprint_start_mdeg_s(const hub_treadmill_profile_t *p)
@@ -143,7 +140,7 @@ static uint32_t get_u32(const uint8_t *b)
 }
 
 /* Layout v2: [0]=schema [1]=direction [2..3]=max_injection [4..7]=diameter
- * [8..9]=walk_speed_dps [10..11]=full_scale_pct [12]=sprint_enabled [13]=sprint_mode
+ * [8..9]=walk_speed_dps [10..11]=reserved (0) [12]=sprint_enabled [13]=sprint_mode
  * [14..15]=sprint_start_pct [16..17]=sprint_hyst_pct [18..19]=sprint_pulse_ms
  * [20..23]=reserved (0). */
 hub_profile_status_t hub_treadmill_profile_encode(const hub_treadmill_profile_t *p,
@@ -163,7 +160,6 @@ hub_profile_status_t hub_treadmill_profile_encode(const hub_treadmill_profile_t 
     put_u16(&out[2], p->max_injection_permille);
     put_u32(&out[4], p->roller_diameter_um);
     put_u16(&out[8], p->walk_speed_dps);
-    put_u16(&out[10], p->full_scale_pct);
     out[12] = p->sprint_enabled ? 1u : 0u;
     out[13] = (uint8_t)p->sprint_mode;
     put_u16(&out[14], p->sprint_start_pct);
@@ -213,7 +209,7 @@ hub_profile_status_t hub_treadmill_profile_decode(const uint8_t *blob, size_t le
     if (blob[1] > 1u || blob[12] > 1u || blob[13] > 1u) {
         return HUB_PROFILE_ERR_RANGE;
     }
-    for (i = 20u; i < HUB_TREADMILL_BLOB_SIZE; i++) {
+    for (i = 10u; i < HUB_TREADMILL_BLOB_SIZE; i = (i == 11u) ? 20u : i + 1u) {
         if (blob[i] != 0u) {
             return HUB_PROFILE_ERR_SCHEMA;
         }
@@ -222,7 +218,6 @@ hub_profile_status_t hub_treadmill_profile_decode(const uint8_t *blob, size_t le
     tmp.max_injection_permille = get_u16(&blob[2]);
     tmp.roller_diameter_um = get_u32(&blob[4]);
     tmp.walk_speed_dps = get_u16(&blob[8]);
-    tmp.full_scale_pct = get_u16(&blob[10]);
     tmp.sprint_enabled = blob[12] != 0u;
     tmp.sprint_mode = (blob[13] == 0u) ? HUB_SPRINT_PULSE : HUB_SPRINT_HOLD;
     tmp.sprint_start_pct = get_u16(&blob[14]);

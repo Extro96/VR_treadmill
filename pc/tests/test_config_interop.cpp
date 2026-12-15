@@ -19,10 +19,8 @@ void test_firmware_prof_decodes_on_pc() {
     hub_settings_t defaults;
     hub_settings_defaults(&defaults);
     hub_treadmill_profile_t t = defaults.treadmill;
-    // Extro's bench values (14 December 2026): walk about 100 deg/s, full stick at 120 deg/s,
-    // sprint from 110 deg/s, released under 99 deg/s.
+    // Walk 100 deg/s = full stick (U13), sprint from 110 %, released under 99 %.
     t.walk_speed_dps = 100;
-    t.full_scale_pct = 120;
     t.max_injection_permille = 900;
     t.sprint_enabled = true;
     t.sprint_mode = HUB_SPRINT_PULSE;
@@ -37,7 +35,7 @@ void test_firmware_prof_decodes_on_pc() {
     CHECK_EQ(session, kSession);
     CHECK_EQ(g.generation, 3);
     CHECK_EQ(g.max_injection_permille, 900);
-    CHECK_EQ(g.stick_full_scale_mdeg_per_s, 120'000);
+    CHECK_EQ(g.stick_full_scale_mdeg_per_s, 100'000);
     CHECK(g.sprint_enabled);
     CHECK_EQ(g.sprint_mode, 0); // pulse, as treadmill_driver::SprintMode::Pulse
     CHECK_EQ(g.sprint_threshold_mdeg_per_s, 110'000);
@@ -47,7 +45,7 @@ void test_firmware_prof_decodes_on_pc() {
 
     t.sprint_mode = HUB_SPRINT_HOLD;
     t.sprint_enabled = false;
-    t.sprint_start_pct = 150; // above the stick full scale: still within the driver bounds
+    t.sprint_start_pct = 150;
     CHECK_EQ(config_tcp_encode_prof(kSession, 4, &t, buf.data(), buf.size()), kProfBytes);
     CHECK(decode_prof(buf.data(), kProfBytes, session, g) == DecodeStatus::Ok);
     CHECK(!g.sprint_enabled);
@@ -57,7 +55,6 @@ void test_firmware_prof_decodes_on_pc() {
 
     // Every profile the hub accepts is within the driver's bounds (extremes of each range).
     t.walk_speed_dps = HUB_WALK_MAX_DPS;
-    t.full_scale_pct = HUB_FULL_SCALE_MAX_PCT;
     t.sprint_start_pct = HUB_SPRINT_START_MAX_PCT;
     t.sprint_hyst_pct = HUB_SPRINT_HYST_MAX_PCT;
     t.sprint_pulse_ms = HUB_SPRINT_PULSE_MAX_MS;
@@ -66,7 +63,6 @@ void test_firmware_prof_decodes_on_pc() {
     CHECK(decode_prof(buf.data(), kProfBytes, session, g) == DecodeStatus::Ok);
     CHECK(within_bounds(g));
     t.walk_speed_dps = HUB_WALK_MIN_DPS;
-    t.full_scale_pct = HUB_FULL_SCALE_MIN_PCT;
     t.sprint_start_pct = HUB_SPRINT_START_MIN_PCT;
     t.sprint_hyst_pct = HUB_SPRINT_HYST_MIN_PCT;
     t.sprint_pulse_ms = HUB_SPRINT_PULSE_MIN_MS;

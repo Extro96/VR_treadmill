@@ -27,14 +27,13 @@ typedef enum {
 } hub_sprint_mode_t;
 
 /* Treadmill and game profile (hub-configuration.md §6 and §12, D-27).
- * Speeds are roller angular speeds, the unit of the driver: the walking speed is the
- * reference, and the stick full scale and the sprint thresholds are percentages of it,
- * so a new calibration moves them together. */
+ * Speeds are roller angular speeds, the unit of the driver. The walking speed is the full
+ * stick (100 %); the sprint thresholds are percentages of it, the start always above
+ * 100 %, so a new calibration moves them together. */
 typedef struct {
     hub_direction_t direction;
     uint32_t roller_diameter_um;     /* roller diameter, micrometres (km/h display only) */
-    uint16_t walk_speed_dps;         /* reference walking speed, deg/s at the roller */
-    uint16_t full_scale_pct;         /* full stick at walk_speed * pct / 100 */
+    uint16_t walk_speed_dps;         /* walking speed = full stick, deg/s at the roller */
     uint16_t max_injection_permille; /* max stick injection, 0..1000 */
     bool sprint_enabled;
     hub_sprint_mode_t sprint_mode;
@@ -43,15 +42,13 @@ typedef struct {
     uint16_t sprint_pulse_ms;        /* click length in pulse mode */
 } hub_treadmill_profile_t;
 
-/* Bounds, shared by the model, the hub form and the page. walk max x 200 % = 2000 deg/s, the
- * driver's TC01 bound (kStickFullScaleMax): every accepted profile is accepted by the driver. */
+/* Bounds, shared by the model, the hub form and the page. walk max x 200 % (sprint) = 2000 deg/s,
+ * the driver's TC01 bound (kStickFullScaleMax): every accepted profile is accepted by the driver. */
 #define HUB_DIAMETER_MIN_UM 10000u
 #define HUB_DIAMETER_MAX_UM 200000u
 #define HUB_WALK_MIN_DPS 10u
 #define HUB_WALK_MAX_DPS 1000u
-#define HUB_FULL_SCALE_MIN_PCT 100u
-#define HUB_FULL_SCALE_MAX_PCT 200u
-#define HUB_SPRINT_START_MIN_PCT 50u
+#define HUB_SPRINT_START_MIN_PCT 101u /* sprint always above the walk (full stick) */
 #define HUB_SPRINT_START_MAX_PCT 200u
 #define HUB_SPRINT_HYST_MIN_PCT 1u
 #define HUB_SPRINT_HYST_MAX_PCT 50u

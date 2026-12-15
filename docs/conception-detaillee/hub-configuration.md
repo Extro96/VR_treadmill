@@ -225,7 +225,7 @@ bornées, acquisition indépendante de HTTP.
 | Wi-Fi | Mode courant, SSID, RSSI, IP, balayage, saisie et essai des identifiants, oubli du réseau | `GET /api/wifi`, `POST /api/wifi/scan`, `POST /api/wifi/connect`, `POST /api/wifi/forget` |
 | Aimant | Test de compatibilité et de position (§7) | `POST /api/magnet/start`, `GET /api/magnet` |
 | Tapis | Direction de montage, diamètre du rouleau | `GET`/`POST /api/profile` |
-| Jeu | Mesure de la vitesse de marche, joystick à fond et injection maximale en pourcentage, sprint (clic ou maintien, début, hystérésis), échelle visuelle avec la vitesse en direct (§12) | `GET`/`POST /api/profile`, `GET /api/calib`, `POST /api/calib/start`, `POST /api/calib/cancel` |
+| Jeu | Mesure de la vitesse de marche (= joystick à fond), injection maximale en pourcentage, sprint (clic ou maintien, début, hystérésis), échelle visuelle avec la vitesse en direct (§12) | `GET`/`POST /api/profile`, `GET /api/calib`, `POST /api/calib/start`, `POST /api/calib/cancel` |
 | Driver | Connexion TCP de configuration, génération de profil offerte et dernier acquittement du driver (§6) | `GET /api/driver` (schéma `driver/2`) |
 | Système | Version du firmware, `boot_id`, mémoire, état de la LED, luminosité, redémarrage, réinitialisation | `GET /api/system`, `POST /api/system/reboot`, `POST /api/system/reset` |
 
@@ -653,30 +653,30 @@ sur le tapis : SWR058, SWR059, TST043, TST044.
   110 °/s, relâché sous 99 °/s. Une rotation à la main fait des pics de
   120 à 145 °/s.
 
-### Modèle : tout en pourcentage de la vitesse de marche
+### Modèle : la marche est le joystick à fond, le sprint au-dessus
 
-La vitesse de marche, mesurée ou saisie, devient la référence. Les autres
-vitesses en sont des pourcentages, de sorte qu’une nouvelle mesure les
-déplace ensemble :
+La vitesse de marche, mesurée ou saisie, devient la référence et
+correspond au joystick à fond (100 %, précision d’Extro du 15 décembre
+2026). Le sprint en est un pourcentage, toujours au-dessus de 100 %, de
+sorte qu’une nouvelle mesure déplace tout ensemble :
 
 | Champ (hub et NVS) | Bornes | Défaut | Envoyé au driver (TC01) |
 | --- | --- | --- | --- |
-| `walk_speed_dps` : vitesse de marche | 10 à 1000 °/s | 100 | — |
-| `full_scale_pct` : joystick à fond | 100 à 200 % | 120 | `stick_full_scale` = marche × % |
+| `walk_speed_dps` : vitesse de marche = joystick à fond | 10 à 1000 °/s | 100 | `stick_full_scale` = marche |
 | `max_injection_permille` : inclinaison maximale | 0 à 1000 ‰ | 1000 | inchangé |
 | `sprint_enabled` | 0 ou 1 | 0 | inchangé |
 | `sprint_mode` : 0 un clic par sprint, 1 maintenu | 0 ou 1 | 0 | même codage que `SprintMode` du driver |
-| `sprint_start_pct` : début du sprint | 50 à 200 % | 110 | seuil = marche × % |
+| `sprint_start_pct` : début du sprint, au-dessus de la marche | 101 à 200 % | 110 | seuil = marche × % |
 | `sprint_hyst_pct` : hystérésis, sous le début | 1 à 50 % | 10 | hystérésis = marche × % |
 | `sprint_pulse_ms` : durée du clic | 20 à 1000 ms | 100 | inchangé |
 
-Les défauts reproduisent les réglages d’Extro (hystérésis 10 % au lieu de
-11 %). Avec 120 % de pleine échelle, la marche habituelle donne environ
-83 % du joystick et laisse de la marge pour accélérer. Les bornes sont
+À la marche habituelle, le joystick est à fond ; le sprint commence au-delà
+(110 % par défaut) et se relâche à 100 % (hystérésis 10 %). Les bornes sont
 choisies pour que tout profil accepté par le hub soit dans les bornes du
-driver (2000 °/s au plus). Le seuil de sprint peut dépasser la pleine
+driver (2000 °/s au plus). Le seuil de sprint dépasse toujours la pleine
 échelle : le sprint se décide sur la vitesse mesurée, pas sur le joystick
-saturé ; le driver accepte désormais ce cas.
+saturé ; le driver accepte désormais ce cas. Un début de sprint à 100 % ou
+moins est refusé par le hub, qui nomme le champ.
 
 Stockage : enregistrement NVS de schéma 2 (24 octets). Un enregistrement de
 schéma 1 garde la direction, le diamètre et l’injection maximale ; les
@@ -720,9 +720,9 @@ dans une courte section critique de la tâche de service, sur 30 valeurs.
 
 - Carte « Vitesse de marche » : bouton de mesure, annulation, résultat et
   enregistrement en un clic.
-- Carte « Joystick » : vitesse de marche, joystick à fond en % avec la
-  valeur en °/s, inclinaison maximale en %, et une échelle qui place la
-  marche, la pleine échelle, le début et la fin du sprint, avec la vitesse
+- Carte « Joystick » : vitesse de marche (= joystick à fond), inclinaison
+  maximale en %, et une échelle qui place la marche, le début et la fin du
+  sprint, avec la vitesse
   en direct et l’inclinaison du joystick estimée.
 - Carte « Sprint » : activation, « Un clic par sprint » ou « Maintenu
   pendant le sprint », début et hystérésis en curseurs avec leurs valeurs
@@ -741,7 +741,7 @@ Coût en flash : environ 4 Ko gzip de plus pour la page et le script.
   session UD01 est confirmée, réessaie après 1 s, 2 s puis toutes les 5 s,
   acquitte chaque `PROF`, n’applique un profil qu’à l’arrêt et journalise
   chaque génération : « profil ESP32 7 en vigueur : pleine échelle
-  120.0 deg/s, injection max 1.00, sprint actif (seuil 110.0 deg/s, relâché
+  100.0 deg/s, injection max 1.00, sprint actif (seuil 110.0 deg/s, relâché
   sous 100.0 deg/s, impulsion) ».
 - Le profil remplace la pleine échelle, l’injection maximale et le sprint
   de `steamvr.vrsettings`. `injection_enabled`, la direction, la main et les

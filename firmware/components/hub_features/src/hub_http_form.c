@@ -98,7 +98,6 @@ static const prv_bound_t prv_bounds[] = {
     {"direction", 0, 1},
     {"roller_diameter_um", (int32_t)HUB_DIAMETER_MIN_UM, (int32_t)HUB_DIAMETER_MAX_UM},
     {"walk_speed_dps", (int32_t)HUB_WALK_MIN_DPS, (int32_t)HUB_WALK_MAX_DPS},
-    {"full_scale_pct", (int32_t)HUB_FULL_SCALE_MIN_PCT, (int32_t)HUB_FULL_SCALE_MAX_PCT},
     {"max_injection_permille", 0, 1000},
     {"sprint_enabled", 0, 1},
     {"sprint_mode", 0, 1},
@@ -129,12 +128,11 @@ static hub_form_status_t prv_profile_field(const char* key, const char* value, v
                     case 0U: pr->direction = (v == 1) ? HUB_DIRECTION_REVERSED : HUB_DIRECTION_NORMAL; break;
                     case 1U: pr->roller_diameter_um = (uint32_t)v; break;
                     case 2U: pr->walk_speed_dps = (uint16_t)v; break;
-                    case 3U: pr->full_scale_pct = (uint16_t)v; break;
-                    case 4U: pr->max_injection_permille = (uint16_t)v; break;
-                    case 5U: pr->sprint_enabled = (v == 1); break;
-                    case 6U: pr->sprint_mode = (v == 1) ? HUB_SPRINT_HOLD : HUB_SPRINT_PULSE; break;
-                    case 7U: pr->sprint_start_pct = (uint16_t)v; break;
-                    case 8U: pr->sprint_hyst_pct = (uint16_t)v; break;
+                    case 3U: pr->max_injection_permille = (uint16_t)v; break;
+                    case 4U: pr->sprint_enabled = (v == 1); break;
+                    case 5U: pr->sprint_mode = (v == 1) ? HUB_SPRINT_HOLD : HUB_SPRINT_PULSE; break;
+                    case 6U: pr->sprint_start_pct = (uint16_t)v; break;
+                    case 7U: pr->sprint_hyst_pct = (uint16_t)v; break;
                     default: pr->sprint_pulse_ms = (uint16_t)v; break;
                 }
             }
@@ -193,12 +191,12 @@ int32_t hub_form_profile_json(const hub_treadmill_profile_t* p, char* out, size_
 {
     int n = snprintf(out, capacity,
                      "{\"schema\":\"profile/2\",\"direction\":%d,\"roller_diameter_um\":%lu,"
-                     "\"walk_speed_dps\":%u,\"full_scale_pct\":%u,\"max_injection_permille\":%u,"
+                     "\"walk_speed_dps\":%u,\"max_injection_permille\":%u,"
                      "\"sprint_enabled\":%d,\"sprint_mode\":%d,\"sprint_start_pct\":%u,\"sprint_hyst_pct\":%u,"
                      "\"sprint_pulse_ms\":%u,\"full_scale_mdeg_s\":%lu,\"sprint_start_mdeg_s\":%lu,"
                      "\"sprint_release_mdeg_s\":%lu}",
                      (int)p->direction, (unsigned long)p->roller_diameter_um, (unsigned)p->walk_speed_dps,
-                     (unsigned)p->full_scale_pct, (unsigned)p->max_injection_permille, p->sprint_enabled ? 1 : 0,
+                     (unsigned)p->max_injection_permille, p->sprint_enabled ? 1 : 0,
                      (int)p->sprint_mode, (unsigned)p->sprint_start_pct, (unsigned)p->sprint_hyst_pct,
                      (unsigned)p->sprint_pulse_ms, (unsigned long)hub_profile_full_scale_mdeg_s(p),
                      (unsigned long)hub_profile_sprint_start_mdeg_s(p),

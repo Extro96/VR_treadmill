@@ -451,16 +451,18 @@ TST042 non exécutées en entier. Détail : `hub-configuration.md` §11.
 l’utilisateur.** Détail : [hub de configuration](conception-detaillee/hub-configuration.md),
 §12 ; REQ032, SWR058, SWR059, TST043, TST044.
 
-- **Référence** : la vitesse de marche de l’utilisateur, en °/s au rouleau.
-  La pleine échelle du joystick, le début du sprint et son hystérésis sont
-  des pourcentages de cette vitesse (défauts 120 %, 110 %, 10 %). Le
+- **Référence** : la vitesse de marche de l’utilisateur, en °/s au rouleau,
+  correspond au joystick à fond (100 %, précision d’Extro du 15 décembre
+  2026). Le début du sprint, toujours au-dessus de 100 %, et son hystérésis
+  sont des pourcentages de cette vitesse (défauts 110 % et 10 %). Le
   diamètre du rouleau n’intervient plus dans le gain.
 - **Mesure** : détection de stabilisation plutôt qu’une fenêtre fixe de
   10 s. Fenêtre glissante de 3 s, coefficient de variation sous 12 %
   pendant 3 s de plus, 30 s au plus, fenêtre la plus régulière proposée en
   cas d’échec. Enregistrement sur action de l’utilisateur seulement.
 - **Sprint** : mode « un clic par sprint » ou « maintenu », durée du clic
-  réglable ; le seuil peut dépasser la pleine échelle.
+  réglable ; le début est toujours au-dessus de la pleine échelle (101 à
+  200 %), un début à 100 % ou moins est refusé.
 - **Chaîne** : profil NVS de schéma 2 (schéma 1 migré), TC01 inchangé dans
   son format, client TC01 dans le driver ; profil appliqué à l’arrêt,
   `injection_enabled` local, retour à `steamvr.vrsettings` sans profil.
